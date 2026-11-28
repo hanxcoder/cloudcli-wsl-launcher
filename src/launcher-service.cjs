@@ -9,9 +9,9 @@ const root = __dirname;
 const home = os.homedir();
 const runtime = path.join(home, ".local", "share", "cloudcli-launcher");
 const legacyRuntime = path.join(root, "data", "runtime", process.env.WSL_DISTRO_NAME || "default");
+const agentPrefix = path.join(runtime, "agents");
 const env = { ...process.env, PATH: path.dirname(process.execPath) + ":" + process.env.PATH };
-fs.mkdirSync(path.join(root, "logs"), { recursive: true });
-const log = fs.openSync(path.join(root, "logs", "server.log"), "w");
+let log;
 let child;
 let stopping = false;
 
@@ -22,11 +22,6 @@ function stop() {
         catch (error) { if (error.code !== "ESRCH") throw error; }
     }
 }
-process.stdin.on("end", stop);
-process.stdin.on("error", stop);
-process.on("SIGTERM", stop);
-process.stdin.resume();
-
 function isExecutable(file) {
     if (!file) return false;
     try { fs.accessSync(file, fs.constants.X_OK); return true; }
@@ -72,6 +67,28 @@ function report(stage) {
     catch { /* Ignore closed stdout. */ }
 }
 
+function agentInstallArgs(key, prefix) {
+    const packages = new Map([
+        ["claude", "@anthropic-ai/claude-code"], ["codex", "@openai/codex"], ["gemini", "@google/gemini-cli"]
+    ]);
+    if (!packages.has(key)) throw new Error("Unknown AI CLI");
+    return ["install", "--global", "--no-audit", "--no-fund", "--prefix", prefix, packages.get(key) + "@latest"];
+}
+
+async function installAgent(key) {
+    const args = agentInstallArgs(key, agentPrefix);
+    const npm = findExecutable("npm");
+    if (!npm) return 80;
+    const code = await run(npm, args, home, { ...env, npm_config_cache: path.join(runtime, "cache") });
+    if (code) return code;
+    const binary = path.join(agentPrefix, "bin", key);
+    if (!isExecutable(binary)) throw new Error("npm completed without installing " + binary);
+    // Emit a pasteable Bash command even when Node came from a version manager.
+    const quote = value => "'" + value.replaceAll("'", `'"'"'`) + "'";
+    process.stdout.write("PATH=" + quote(path.dirname(process.execPath)) + ':"$PATH" ' + quote(binary));
+    return 0;
+}
+
 async function main() {
     if (!["auto", "existing"].includes(mode) || !/^\d+$/.test(port) || +port < 1 || +port > 65535) return 1;
     report("checking_cli");
@@ -110,10 +127,21 @@ async function main() {
     const version = await run(cli, ["--version"]);
     if (version || stopping) return 1;
     report("starting_server");
-    return run(cli, ["start", "--port", port]);
+    const serviceEnv = { ...env, PATH: path.join(agentPrefix, "bin") + ":" + env.PATH };
+    return run(cli, ["start", "--port", port], home, serviceEnv);
 }
 
-main().then(code => { process.exitCode = code; }).catch(error => {
-    fs.writeSync(log, String(error) + "\n");
-    process.exitCode = 1;
-}).finally(() => { process.stdin.destroy(); fs.closeSync(log); });
+module.exports = { agentInstallArgs };
+if (require.main === module) {
+    fs.mkdirSync(path.join(root, "logs"), { recursive: true });
+    const installing = mode === "install-agent";
+    log = fs.openSync(path.join(root, "logs", installing ? "ai-cli-install.log" : "server.log"), "w");
+    process.stdin.on("end", stop);
+    process.stdin.on("error", stop);
+    process.on("SIGTERM", stop);
+    process.stdin.resume();
+    (installing ? installAgent(port) : main()).then(code => { process.exitCode = code; }).catch(error => {
+        fs.writeSync(log, String(error) + "\n");
+        process.exitCode = 1;
+    }).finally(() => { process.stdin.destroy(); fs.closeSync(log); });
+}

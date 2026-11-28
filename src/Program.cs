@@ -1891,7 +1891,8 @@ namespace CloudCLI
             var menuFont = new Font(menuFontName, 9f, FontStyle.Regular, GraphicsUnit.Point);
             string openLabel = T("打开窗口", "開啟視窗", "Open window");
             string exitLabel = T("退出", "結束", "Exit");
-            int menuWidth = MeasureTrayMenuWidth(menuFont, openLabel, exitLabel);
+            string agentLabel = T("安装 AI 编程工具", "安裝 AI 程式開發工具", "Install AI coding CLIs");
+            int menuWidth = MeasureTrayMenuWidth(menuFont, openLabel, agentLabel, exitLabel);
             int menuPadY = ScalePixels(4, DeviceDpi);
             int sepMarginY = ScalePixels(2, DeviceDpi);
 
@@ -1908,6 +1909,7 @@ namespace CloudCLI
                 MinimumSize = new Size(menuWidth, 0)
             };
             trayMenu.Items.Add(CreateTrayMenuItem(openLabel, menuFont, menuWidth, delegate { OpenWindow(); }));
+            trayMenu.Items.Add(CreateTrayMenuItem(agentLabel, menuFont, menuWidth, async delegate { await ShowAgentInstallerAsync(agentLabel); }));
             trayMenu.Items.Add(new ToolStripSeparator { AutoSize = false, Size = new Size(menuWidth, ScalePixels(5, DeviceDpi)), Margin = new Padding(0, sepMarginY, 0, sepMarginY) });
             trayMenu.Items.Add(CreateTrayMenuItem(exitLabel, menuFont, menuWidth, delegate { ExitLauncher(); }));
             trayMenu.Opening += delegate { ApplyTrayMenuRegion(); };
@@ -1929,6 +1931,123 @@ namespace CloudCLI
                 if (setupMode == null) await ShowSetupAsync(null);
                 else await StartFromWindowAsync(false);
             };
+        }
+
+        Form agentWindow;
+
+        async Task ShowAgentInstallerAsync(string title)
+        {
+            if (agentWindow != null) { agentWindow.Activate(); return; }
+            var dialog = new Form { Text = title, Icon = Icon, Size = new Size(660, 490),
+                StartPosition = FormStartPosition.CenterScreen, BackColor = BackColor, AutoScaleMode = AutoScaleMode.Dpi };
+            var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor,
+                CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Path.Combine(AppDir, "data", "webview2") } };
+            Process install = null;
+            bool busy = false;
+            dialog.Controls.Add(view);
+            dialog.FormClosed += delegate
+            {
+                agentWindow = null;
+                if (install != null)
+                    try { install.StandardInput.Close(); } catch (IOException) { }
+            };
+            agentWindow = dialog;
+            dialog.Show(this);
+            try
+            {
+                await view.EnsureCoreWebView2Async(null);
+                var distros = await Task.Run(delegate { return ListDistros(); });
+                if (dialog.IsDisposed) return;
+                view.CoreWebView2.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e)
+                { if (e.Uri != "about:blank") e.Cancel = true; };
+                view.CoreWebView2.NewWindowRequested += delegate(object sender, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; };
+                view.CoreWebView2.WebMessageReceived += async delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+                {
+                    if (busy || e.Source != "about:blank") return;
+                    string message;
+                    try { message = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; } catch (InvalidOperationException) { return; }
+                    var parts = message.Split('|');
+                    if (parts.Length != 2 || !distros.Contains(parts[0]) ||
+                        (parts[1] != "claude" && parts[1] != "codex" && parts[1] != "gemini")) return;
+                    busy = true;
+                    string result;
+                    try
+                    {
+                        string distro = parts[0];
+                        string node = await Task.Run(delegate { string ignored; return FindNode(distro, false, out ignored); });
+                        if (dialog.IsDisposed) return;
+                        var psi = new ProcessStartInfo("wsl.exe", DistroArgument(distro) + " --exec " + QuoteArgument(node)
+                            + " ./launcher-service.cjs install-agent " + parts[1]) {
+                            WorkingDirectory = AppDir, UseShellExecute = false, CreateNoWindow = true,
+                            RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
+                        install = Process.Start(psi);
+                        var output = install.StandardOutput.ReadToEndAsync();
+                        bool finished = await Task.Run(delegate { return install.WaitForExit(600000); });
+                        if (!finished)
+                        {
+                            install.StandardInput.Close();
+                            throw new TimeoutException(T("安装超时。", "安裝逾時。", "Installation timed out."));
+                        }
+                        string command = (await output).Trim();
+                        if (install.ExitCode != 0 || command.Length == 0)
+                            throw new InvalidOperationException(T("请检查 Node.js、npm 及网络连接。详见 logs/ai-cli-install.log。",
+                                "請檢查 Node.js、npm 及網路連線。詳見 logs/ai-cli-install.log。",
+                                "Check Node.js, npm and your network connection. See logs/ai-cli-install.log.") + " (" + install.ExitCode + ")");
+                        result = string.Format(T("安装完成。在 {0} 的 WSL 终端运行以下命令，按提示登录。登录后重启 CloudCLI 服务。",
+                            "安裝完成。在 {0} 的 WSL 終端機執行以下指令，依提示登入。登入後請重新啟動 CloudCLI 服務。",
+                            "Installed. Run this command in your {0} WSL terminal and follow the sign-in prompts. Then restart the CloudCLI service."), distro)
+                            + "\n\n" + command;
+                        if (setupMode == "connect" || ownedServer == null)
+                            result += "\n\n" + T("自行启动服务时，请把以下目录加入服务的 PATH：",
+                                "自行啟動服務時，請將以下目錄加入服務的 PATH：",
+                                "For an independently managed service, add this directory to its PATH: ")
+                                + "~/.local/share/cloudcli-launcher/agents/bin";
+                    }
+                    catch (Exception err) { result = err.Message; Log("AI CLI setup: " + result); }
+                    finally
+                    {
+                        if (install != null) { install.Dispose(); install = null; }
+                        busy = false;
+                    }
+                    if (!dialog.IsDisposed) view.CoreWebView2.PostWebMessageAsString(result);
+                };
+                var options = new StringBuilder();
+                foreach (string d in distros)
+                    options.Append("<option").Append(d == setupDistro ? " selected>" : ">").Append(Html(d)).Append("</option>");
+                string action = T("安装或更新", "安裝或更新", "Install or update");
+                view.NavigateToString("<!doctype html><meta charset=utf-8><style>" + SharedCss() + @"
+                    main{margin:auto;width:min(100%,36rem);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
+                    h1{font-size:1.35rem} label,p,fieldset{display:block;margin-top:16px}button,select{font:inherit;padding:6px;margin:4px;color:var(--text);background:var(--surface-hover);border:1px solid var(--border-strong);border-radius:5px}
+                    fieldset{padding:8px;border:1px solid var(--border)}pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin-top:12px}
+                    </style><main><h1>" + Html(title) + "</h1><label>" + Html(T("WSL 发行版", "WSL 發行版", "WSL distribution"))
+                    + "<select id='d'>" + options + "</select></label><fieldset><legend>" + Html(action)
+                    + "</legend><button value='claude'>Claude Code</button><button value='codex'>Codex CLI</button><button value='gemini'>Gemini CLI</button></fieldset>"
+                    + "<p id='wait' style='display:none'><progress></progress> <span></span></p><pre role='status' id='result'>"
+                    + (distros.Count == 0 ? Html(T("请先配置 WSL 发行版。", "請先設定 WSL 發行版。", "Set up a WSL distribution first.")) : "")
+                    + @"</pre></main><script>
+                    const d=document.querySelector('select'), group=document.querySelector('fieldset'), wait=document.querySelector('#wait'), result=document.querySelector('#result');
+                    group.disabled=!d.value;
+                    let timer;
+                    group.onclick=e=>{
+                        if(!e.target.value || group.disabled)return;
+                        group.disabled=d.disabled=true;result.textContent='';wait.style.display='block';
+                        const start=Date.now(), tick=()=>wait.querySelector('span').textContent=Math.floor((Date.now()-start)/1000)+' s';
+                        tick();timer=setInterval(tick,1000);
+                        chrome.webview.postMessage(d.value+'|'+e.target.value);
+                    };
+                    chrome.webview.addEventListener('message',e=>{clearInterval(timer);wait.style.display='none';result.textContent=e.data;group.disabled=d.disabled=false;});
+                    </script>");
+            }
+            catch (Exception err)
+            {
+                if (dialog.IsDisposed) return;
+                Log("AI CLI window: " + err.Message);
+                dialog.Controls.Clear();
+                view.Dispose();
+                dialog.Controls.Add(new Label { Dock = DockStyle.Fill, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter,
+                    Text = T("无法打开安装页面，请检查 WebView2 Runtime。", "無法開啟安裝頁面，請檢查 WebView2 Runtime。",
+                        "Could not open the installer page. Check the WebView2 Runtime.") });
+            }
         }
 
         void OpenWindow()
