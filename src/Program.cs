@@ -174,7 +174,12 @@ namespace CloudCLI
                 web.CoreWebView2.NewWindowRequested += delegate (object s, CoreWebView2NewWindowRequestedEventArgs e)
                 {
                     e.Handled = true;
-                    try { Process.Start(e.Uri); } catch { }
+                    Uri target;
+                    if (Uri.TryCreate(e.Uri, UriKind.Absolute, out target)
+                        && (target.Scheme == Uri.UriSchemeHttp || target.Scheme == Uri.UriSchemeHttps))
+                    {
+                        try { Process.Start(target.AbsoluteUri); } catch { }
+                    }
                 };
                 web.CoreWebView2.NavigationCompleted += delegate (object s2, CoreWebView2NavigationCompletedEventArgs ev)
                 {
@@ -1937,7 +1942,12 @@ namespace CloudCLI
 
         async Task ShowAgentInstallerAsync(string title)
         {
-            if (agentWindow != null) { agentWindow.Activate(); return; }
+            if (agentWindow != null)
+            {
+                if (agentWindow.WindowState == FormWindowState.Minimized) agentWindow.WindowState = FormWindowState.Normal;
+                agentWindow.Activate();
+                return;
+            }
             var dialog = new Form { Text = title, Icon = Icon, Size = new Size(660, 490),
                 StartPosition = FormStartPosition.CenterScreen, BackColor = BackColor, AutoScaleMode = AutoScaleMode.Dpi };
             var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor,
@@ -1949,10 +1959,10 @@ namespace CloudCLI
             {
                 agentWindow = null;
                 if (install != null)
-                    try { install.StandardInput.Close(); } catch (IOException) { }
+                    try { install.StandardInput.Close(); } catch { }
             };
             agentWindow = dialog;
-            dialog.Show(this);
+            dialog.Show();
             try
             {
                 await view.EnsureCoreWebView2Async(null);
@@ -1974,7 +1984,7 @@ namespace CloudCLI
                     try
                     {
                         string distro = parts[0];
-                        string node = await Task.Run(delegate { string ignored; return FindNode(distro, false, out ignored); });
+                        string node = await Task.Run(delegate { string ignored; return FindNode(distro, false, out ignored, true); });
                         if (dialog.IsDisposed) return;
                         var psi = new ProcessStartInfo("wsl.exe", DistroArgument(distro) + " --exec " + QuoteArgument(node)
                             + " ./launcher-service.cjs install-agent " + parts[1]) {
@@ -2239,7 +2249,7 @@ namespace CloudCLI
             string node = await Task.Run(delegate
             {
                 string detectedCli;
-                string foundNode = FindNode(distro, setupMode == "auto", out detectedCli);
+                string foundNode = FindNode(distro, setupMode == "auto", out detectedCli, setupMode == "auto");
                 cloudCliPath = detectedCli;
                 return foundNode;
             });
@@ -2393,7 +2403,7 @@ namespace CloudCLI
         static bool NeedsLinuxUserSetup(string distro)
         {
             string res = CaptureWsl(DistroArgument(distro)
-                + " --exec /bin/sh -c \"id -un; awk -F: '\\$3>=1000 && \\$3<65534 {print \\$1}' /etc/passwd | head -n 1\"");
+                + " --exec /bin/sh -c \"id -un; awk -F: '$3>=1000 && $3<65534 {print $1}' /etc/passwd | head -n 1\"");
             string[] lines = res.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             if (lines.Length == 0) return false;
             return lines[0].Trim() == "root" && lines.Length == 1;
@@ -2444,7 +2454,7 @@ namespace CloudCLI
                 throw new InvalidOperationException(T("无效的 Linux 用户名。", "無效的 Linux 使用者名稱。", "Invalid Linux username."));
 
             string shScript = "set -eu; u=\"$1\"; IFS= read -r p; "
-                + "if ! id -u \"$u\" >/dev/null 2>&1; then useradd -m -s /bin/bash \"$u\"; fi; "
+                + "if id -u \"$u\" >/dev/null 2>&1; then exit 23; fi; useradd -m -s /bin/bash \"$u\"; "
                 + "if getent group sudo >/dev/null 2>&1; then usermod -aG sudo \"$u\"; fi; "
                 + "printf '%s:%s\\n' \"$u\" \"$p\" | chpasswd; "
                 + "if [ -f /etc/wsl.conf ]; then "
@@ -2485,6 +2495,12 @@ namespace CloudCLI
                     return p.ExitCode;
                 }
             });
+
+            if (exitCode == 23)
+                throw new InvalidOperationException(T(
+                    "该 Linux 用户名已存在，请换一个名称。",
+                    "該 Linux 使用者名稱已存在，請換一個名稱。",
+                    "That Linux username already exists. Choose a different name."));
 
             if (exitCode != 0)
                 throw new InvalidOperationException(T("创建 Linux 用户失败", "建立 Linux 使用者失敗", "Failed to create Linux user")
@@ -2993,10 +3009,39 @@ namespace CloudCLI
                 candidates.Add(baseUnixDir + "/" + Path.GetFileName(entry) + binSuffix);
         }
 
-        static string FindNode(string distro, bool allowMissing, out string cloudCliPath)
+        static string FindManagedNode(string distro, string prefix, string homeTrim)
+        {
+            Version parsed;
+            if (homeTrim.Length > 0)
+            {
+                string ext4Node = homeTrim + "/.local/share/cloudcli-launcher/node/bin/node";
+                string ext4Ver = CaptureWsl(prefix + QuoteArgument(ext4Node) + " --version");
+                if (Version.TryParse(ext4Ver.TrimStart('v'), out parsed) && parsed.Major >= 22)
+                    return ext4Node;
+            }
+
+            string managedWin = Path.Combine(AppDir, "data", "runtime", distro, "node", "bin", "node");
+            if (File.Exists(managedWin))
+            {
+                string managedRel = "./data/runtime/" + distro + "/node/bin/node";
+                string managedVer = CaptureWsl(prefix + QuoteArgument(managedRel) + " --version");
+                if (Version.TryParse(managedVer.TrimStart('v'), out parsed) && parsed.Major >= 22)
+                    return managedRel;
+            }
+            return null;
+        }
+
+        static string FindNode(string distro, bool allowMissing, out string cloudCliPath, bool preferManaged = false)
         {
             cloudCliPath = null;
             string prefix = DistroArgument(distro) + " --exec ";
+            string home = CaptureWsl(prefix + "/usr/bin/printenv HOME");
+            string homeTrim = home.StartsWith("/") ? home.TrimEnd('/') : "";
+            if (preferManaged)
+            {
+                string preferred = FindManagedNode(distro, prefix, homeTrim);
+                if (preferred != null) return preferred;
+            }
 
             // Tier 1: usable Node 22+ and cloudcli already on PATH.
             string versionOnPath = CaptureWsl(prefix + "/usr/bin/env node --version", expectedMissing: "node");
@@ -3006,8 +3051,6 @@ namespace CloudCLI
                 return "node";
 
             // Tier 2: known version managers & system-level Node locations via \\wsl.localhost.
-            string home = CaptureWsl(prefix + "/usr/bin/printenv HOME");
-            string homeTrim = home.StartsWith("/") ? home.TrimEnd('/') : "";
             var candidates = new System.Collections.Generic.List<string>();
             bool managerFound = false;
             string root = @"\\wsl.localhost\" + distro;
@@ -3142,21 +3185,10 @@ namespace CloudCLI
             if (fallback != null) return fallback;
 
             // Tier 4: launcher-managed isolated Node.js runtime (native ext4 first, then legacy NTFS).
-            if (homeTrim.Length > 0)
+            if (!preferManaged)
             {
-                string ext4Node = homeTrim + "/.local/share/cloudcli-launcher/node/bin/node";
-                string ext4Ver = CaptureWsl(prefix + QuoteArgument(ext4Node) + " --version");
-                if (Version.TryParse(ext4Ver.TrimStart('v'), out parsed) && parsed.Major >= 22)
-                    return ext4Node;
-            }
-
-            string managedWin = Path.Combine(AppDir, "data", "runtime", distro, "node", "bin", "node");
-            if (File.Exists(managedWin))
-            {
-                string managedRel = "./data/runtime/" + distro + "/node/bin/node";
-                string managedVer = CaptureWsl(prefix + QuoteArgument(managedRel) + " --version");
-                if (Version.TryParse(managedVer.TrimStart('v'), out parsed) && parsed.Major >= 22)
-                    return managedRel;
+                string managed = FindManagedNode(distro, prefix, homeTrim);
+                if (managed != null) return managed;
             }
 
             if (allowMissing) return null;
