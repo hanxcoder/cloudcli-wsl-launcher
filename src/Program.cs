@@ -1267,28 +1267,78 @@ namespace CloudCLI
                 .agent-checks label {
                     display: inline-flex;
                     align-items: center;
+                    justify-content: center;
                     gap: 8px;
-                    padding: 7px 14px;
-                    min-height: 34px;
-                    border-radius: 8px;
+                    height: 36px;
+                    padding: 0 14px 0 10px;
+                    border-radius: 9px;
                     border: 1px solid var(--border);
                     background: rgba(255, 255, 255, 0.03);
                     font-size: 13px;
+                    font-weight: 500;
+                    line-height: 1;
+                    white-space: nowrap;
                     color: var(--text);
                     cursor: pointer;
-                    transition: background 0.15s ease, border-color 0.15s ease;
+                    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+                }
+                .agent-checks label span {
+                    display: inline-block;
+                    line-height: 1;
+                    padding-bottom: 2px;
                 }
                 .agent-checks label:hover {
                     background: var(--surface-hover);
                     border-color: var(--border-strong);
                 }
+                .agent-checks label:active {
+                    transform: scale(0.985);
+                }
                 .agent-checks label:has(input:checked) {
                     background: var(--accent-soft);
-                    border-color: rgba(96, 165, 250, 0.45);
+                    border-color: rgba(96, 165, 250, 0.5);
+                    color: #fff;
+                }
+                .agent-checks label:has(input:focus-visible) {
+                    border-color: var(--accent);
+                    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
                 }
                 .agent-checks input {
-                    accent-color: var(--accent);
+                    appearance: none;
+                    -webkit-appearance: none;
+                    width: 15px;
+                    height: 15px;
+                    flex-shrink: 0;
+                    border-radius: 4px;
+                    border: 1.5px solid var(--text-muted);
+                    background: rgba(255, 255, 255, 0.02);
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
                     cursor: pointer;
+                    transition: background 0.15s ease, border-color 0.15s ease;
+                }
+                .agent-checks label:hover input:not(:checked) {
+                    border-color: var(--text-secondary);
+                }
+                .agent-checks input:focus {
+                    outline: none;
+                }
+                .agent-checks input:checked {
+                    background: var(--accent);
+                    border-color: var(--accent);
+                }
+                .agent-checks input::after {
+                    content: '';
+                    width: 8px;
+                    height: 4.5px;
+                    border-left: 1.8px solid #fff;
+                    border-bottom: 1.8px solid #fff;
+                    transform: translateY(-0.8px) rotate(-45deg) scale(0);
+                    transition: transform 0.12s ease;
+                }
+                .agent-checks input:checked::after {
+                    transform: translateY(-0.8px) rotate(-45deg) scale(1);
                 }
                 .field-row {
                     display: flex;
@@ -1456,9 +1506,9 @@ namespace CloudCLI
                             </div>
                             <div class=""opt-desc"">" + Html(autoDesc) + @"</div>
                             <div class=""custom-fields""><div class=""field-hint"">" + Html(T("可选，每个额外约需 1–2 分钟", "選用，每項約需額外 1–2 分鐘", "Optional, allow an extra 1–2 minutes per tool")) + @"</div>
-                                <div class=""agent-checks""><label><input type=""checkbox"" value=""claude""> Claude Code</label>
-                                <label><input type=""checkbox"" value=""cursor""> Cursor CLI</label>
-                                <label><input type=""checkbox"" value=""opencode""> OpenCode</label></div>
+                                <div class=""agent-checks""><label><input type=""checkbox"" value=""claude""><span>Claude Code</span></label>
+                                <label><input type=""checkbox"" value=""cursor""><span>Cursor CLI</span></label>
+                                <label><input type=""checkbox"" value=""opencode""><span>OpenCode</span></label></div>
                             </div>
                         </div>
                         <div class=""option" + (!isAuto ? " selected" : "") + @""" id=""optCustom"" tabindex=""0"" role=""radio"" aria-checked=""" + (!isAuto ? "true" : "false") + @""">
