@@ -1417,8 +1417,7 @@ namespace CloudCLI
                             <div class=""custom-fields""><div class=""field-hint"">" + Html(T("可选，每个额外约需 1–2 分钟", "選用，每項約需額外 1–2 分鐘", "Optional, allow an extra 1–2 minutes per tool")) + @"</div>
                                 <div class=""agent-checks""><label><input type=""checkbox"" value=""claude""> Claude Code</label>
                                 <label><input type=""checkbox"" value=""cursor""> Cursor CLI</label>
-                                <label><input type=""checkbox"" value=""opencode""> OpenCode</label>
-                                <label><input type=""checkbox"" value=""codex""> Codex CLI (" + Html(CodexNote) + @")</label></div>
+                                <label><input type=""checkbox"" value=""opencode""> OpenCode</label></div>
                             </div>
                         </div>
                         <div class=""option" + (!isAuto ? " selected" : "") + @""" id=""optCustom"" tabindex=""0"" role=""radio"" aria-checked=""" + (!isAuto ? "true" : "false") + @""">
@@ -1974,8 +1973,6 @@ namespace CloudCLI
             };
         }
 
-        static string CodexNote { get { return T("已内置，可选独立更新", "已內建，可選擇獨立更新", "Built in, standalone update optional"); } }
-
         static string AgentName(string key)
         {
             switch (key)
@@ -2082,7 +2079,7 @@ namespace CloudCLI
                     fieldset{padding:8px;border:1px solid var(--border)}pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin-top:12px}
                     </style><main><h1>" + Html(title) + "</h1><label>" + Html(T("WSL 发行版", "WSL 發行版", "WSL distribution"))
                     + "<select id='d'>" + options + "</select></label><fieldset><legend>" + Html(action)
-                    + "</legend><button value='claude'>Claude Code</button><button value='cursor'>Cursor CLI</button><button value='opencode'>OpenCode</button><button value='codex'>Codex CLI (" + Html(CodexNote) + ")</button></fieldset>"
+                    + "</legend><button value='claude'>Claude Code</button><button value='cursor'>Cursor CLI</button><button value='opencode'>OpenCode</button><button value='codex'>Codex CLI</button></fieldset>"
                     + "<p id='wait' style='display:none'><progress></progress> <span></span></p><pre role='status' id='result'>"
                     + (distros.Count == 0 ? Html(T("请先配置 WSL 发行版。", "請先設定 WSL 發行版。", "Set up a WSL distribution first.")) : "")
                     + @"</pre></main><script>
