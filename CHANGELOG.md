@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0 · 2026-12-01
+
+Feature and polish release adding in-app AI coding CLI management, out-of-the-box Codex CLI login support, adaptive window theming, and cleaner Windows install/uninstall process handling.
+
+- **In-app AI coding CLI installer**: Added optional **Claude Code**, **Cursor CLI**, and **OpenCode** (`opencode-ai@1.19.6`) checkboxes to **Set it up for me**, plus a tray menu **Install AI coding CLIs** dialog to install or update **Claude Code**, **Cursor CLI**, **OpenCode**, and **Codex CLI** directly inside the launcher. Logs write to `logs/ai-cli-install.log`, and wrappers in `~/.local/bin/` keep all tools usable from both CloudCLI and WSL terminals.
+- **Out-of-the-box Codex CLI bridge**: Bridges upstream CloudCLI's bundled `@openai/codex` binary at the end of the service `PATH` when no standalone `codex` is installed so GUI sign-in works without an extra install step.
+- **Adaptive title bar & WebView2 polish**: Automatically switches the Windows title bar between dark and light themes via DWM (`DwmSetWindowAttribute`) to follow the CloudCLI page, hides Edge WebView2's duplicate native password reveal/clear icons on `http:` pages, and refines first-run checkbox chips with custom dark checkboxes, optical centering, and inline SVG checkmarks.
+- **Installer & WSL reliability**: Terminates `CloudCLI.exe` process trees cleanly before installing or uninstalling (aborting with a trilingual warning if still locked to prevent partial/fake uninstalls), prefers the launcher-managed Node.js runtime in automatic/installer modes, and hardens first-run Linux user creation and external link validation.
+
 ## 2.1.0 · 2026-11-27
 
 Major update bringing zero-to-one automatic WSL/Node.js/CloudCLI onboarding, live deployment progress, multi-distro support, and expanded Node.js version manager detection.
