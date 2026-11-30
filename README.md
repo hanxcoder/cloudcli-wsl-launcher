@@ -2,14 +2,14 @@
 
 [English](README.md) · [简体中文](readme_zh-CN.md) · [繁體中文](readme_zh-TW.md)
 
-Run CloudCLI in WSL and open its web interface in a Windows desktop window. This WinForms launcher uses WebView2 to display the page and WSL to run the service.
+Run CloudCLI in WSL inside a native Windows desktop window. This WinForms launcher hosts the CloudCLI web UI in WebView2 and manages the WSL service lifecycle.
 
 [Release notes](CHANGELOG.md)
 
 ## Deployment
 
-1. In Windows PowerShell, run `wsl -l -q` to find the distribution the launcher will use. If WSL is missing, install it with `wsl --install` and complete the distribution's first-run setup.
-2. Install Node.js 22 or later and npm in the first listed distribution. If you prefer to install [CloudCLI](https://github.com/siteboon/claudecodeui) yourself, run:
+1. In Windows PowerShell, run `wsl -l -q` to check which distribution the launcher will use by default. If WSL is not installed yet, run `wsl --install` and finish its initial setup.
+2. Ensure Node.js 22+ and npm are available in your default distribution. If you prefer to install [CloudCLI](https://github.com/siteboon/claudecodeui) yourself, run:
 
    ```bash
    npm install -g @cloudcli-ai/cloudcli
@@ -17,30 +17,37 @@ Run CloudCLI in WSL and open its web interface in a Windows desktop window. This
    cloudcli start --port 3001
    ```
 
-   Open `http://localhost:3001/` in a Windows browser to check that the CloudCLI page loads. Press `Ctrl+C` in the WSL terminal to stop the test instance before trying automatic startup.
-3. Install the Microsoft Edge WebView2 Runtime on Windows, then download and run [CloudCLI-Setup-2.2.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.0/CloudCLI-Setup-2.2.0.exe). On the final installer page, select **Run CloudCLI** to open it immediately. The checkbox is cleared by default.
-4. Open CloudCLI. Choose **Set it up for me** for silent background WSL installation, in-app Linux user creation, isolated Node.js 22 LTS & CloudCLI setup on native WSL ext4 with live progress bars on port 3001, and optional first-run installation of **Claude Code**, **Cursor CLI**, or **OpenCode**. Choose **Customize or use an existing setup** to set a local port, pick a WSL distribution when multiple developer distributions exist (Docker/Rancher/Podman container distros are filtered automatically), and auto-detect Node.js 22+ across `PATH` and major version managers (`nvm`, `fnm`, `volta`, `asdf`, `mise`, `nodenv`, `pnpm`, `proto`, `n`, Linuxbrew, Nix, plus login shell fallback). To connect to a service you manage yourself, clear the option to start it when offline. The launcher remembers your choice after a successful connection.
+   Visit `http://localhost:3001/` in a Windows browser to confirm it loads, then press `Ctrl+C` in WSL to stop the test server before starting the launcher.
+3. Install the Microsoft Edge WebView2 Runtime on Windows, then download and run [CloudCLI-Setup-2.2.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.0/CloudCLI-Setup-2.2.0.exe). On the finish page, check **Run CloudCLI** if you want to launch it right away (unchecked by default).
+4. Open CloudCLI and pick a setup mode:
+   - **Set it up for me**: Installs WSL silently if missing, guides first-time Linux user creation inside the app, sets up an isolated Node.js 22 LTS and CloudCLI runtime on native WSL ext4 with live progress bars (port `3001`), and lets you optionally install **Claude Code**, **Cursor CLI**, or **OpenCode**.
+   - **Customize or use an existing setup**: Lets you set a custom local port, choose a WSL distribution when multiple developer distros are installed (container distros from Docker, Rancher, or Podman are filtered out automatically), and detect Node.js 22+ across `PATH` and common version managers (`nvm`, `fnm`, `volta`, `asdf`, `mise`, `nodenv`, `pnpm`, `proto`, `n`, Linuxbrew, Nix, plus a login shell fallback). Uncheck the auto-start option if you run the server yourself. Settings are saved after a successful connection.
 
-Press `F5` to reload or `Ctrl+I` to open developer tools. Links requesting a new window open through Windows. The launcher follows the Windows display language. Set `CLOUDCLI_LANG` to `en`, `zh-CN`, or `zh-TW` to override it.
-To update an existing installation silently, run the installer with `/UPDATE`. It uses the registered installation directory and exits with code 2 if the launcher is missing.
+Press `F5` to reload or `Ctrl+I` to open developer tools; external links open in your default Windows browser. The UI follows your Windows display language and can be overridden with `CLOUDCLI_LANG=en|zh-CN|zh-TW`.
+To update an existing installation silently, run the installer with `/UPDATE` (reads the registered install folder and exits with code `2` if not found).
 
 ## Install AI coding CLIs
 
-CloudCLI is the workspace, while the AI coding agents it supports (**Claude Code**, **Cursor CLI**, **OpenCode**, and **Codex CLI**) are installed in WSL:
+CloudCLI provides the workspace, while its supported AI coding agents (**Claude Code**, **Cursor CLI**, **OpenCode**, and **Codex CLI**) run inside WSL:
 
-- **First-run setup**: Under **Set it up for me**, optionally check **Claude Code**, **Cursor CLI**, or **OpenCode** to install them before CloudCLI first starts. **Codex CLI** is bundled with CloudCLI and ready to sign in out of the box.
-- **Anytime from the system tray**: Right-click the CloudCLI tray icon and choose **Install AI coding CLIs** to install or update **Claude Code**, **Cursor CLI**, **OpenCode** (`opencode-ai@1.19.6`), or standalone **Codex CLI** directly inside the launcher. Executables are exposed in `~/.local/bin` so they work in both CloudCLI and WSL terminals.
-- **Sign in**: Sign in directly inside CloudCLI (**Settings → Agents**) or run the CLI once in WSL. If you manage Node.js yourself (`nvm`, `fnm`, `Volta`, etc.), see the [AI Coding CLI Deployment Guide](docs/agent-clis.md).
+- **During first-run setup**: Under **Set it up for me**, check **Claude Code**, **Cursor CLI**, or **OpenCode** to install them before CloudCLI starts for the first time. **Codex CLI** is bundled with CloudCLI and ready to sign in right away.
+- **Anytime from the system tray**: Right-click the CloudCLI tray icon and choose **Install AI coding CLIs** to install or update **Claude Code**, **Cursor CLI**, **OpenCode** (`opencode-ai@1.19.6`), or standalone **Codex CLI** directly inside the launcher. Each tool is linked into `~/.local/bin` so it works in both CloudCLI and your WSL shell.
+- **Signing in**: Sign in inside CloudCLI (**Settings → Agents**) or run the CLI once in WSL. If you manage Node.js yourself (`nvm`, `fnm`, `Volta`, etc.), see the [AI Coding CLI Deployment Guide](docs/agent-clis.md).
 
 ## Service and data
 
-The launcher checks the configured port and connects to an existing CloudCLI service. If startup is enabled and the port is free, it starts CloudCLI in WSL. It reports an error if another service occupies the port. When you close the window, CloudCLI stays in the system tray. Use **Open window** to restore it or **Exit** to stop a service started by this launcher and close the launcher. A service started separately keeps running. The launcher exits if the connected service stops.
+At startup, the launcher checks the configured port and attaches to any running CloudCLI instance. When auto-start is enabled and the port is free, it starts CloudCLI in WSL (or reports an error if another process holds the port). Closing the window keeps the launcher in the system tray: use **Open window** to restore it, or **Exit** to shut down the launcher and any service it started (externally started services stay running; if the connected service stops, the launcher exits too).
 
-The launcher writes to `logs\launcher.log` under its installation directory, service startup output goes to `logs\server.log`, and tray/in-app agent installation logs go to `logs\ai-cli-install.log`. WebView2 stores its profile in `data\webview2` under the installation directory and imports an existing profile from `%LOCALAPPDATA%\CloudCLI\webview2` on first use if available. Uninstalling removes the local `logs` and `data` directories.
+Logs and WebView2 state are stored in the installation directory:
+
+- `logs\launcher.log`: launcher diagnostics and lifecycle events.
+- `logs\server.log`: CloudCLI WSL server output.
+- `logs\ai-cli-install.log`: in-app AI CLI installation output.
+- `data\webview2`: WebView2 user profile (migrated from `%LOCALAPPDATA%\CloudCLI\webview2` on first run if present). Uninstalling removes both `logs` and `data`.
 
 ## Build
 
-From the project root in WSL, use Bash with a .NET SDK and NSIS on your PATH. The commands below use the .NET Framework 4.8 assemblies from the Windows host mounted at `/mnt/c`.
+From the project root in WSL, run Bash with a .NET SDK and NSIS on `PATH`. The script links against the .NET Framework 4.8 reference assemblies on Windows via `/mnt/c`.
 
 ```bash
 (

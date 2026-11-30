@@ -2,14 +2,14 @@
 
 [English](README.md) · [简体中文](readme_zh-CN.md) · [繁體中文](readme_zh-TW.md)
 
-這個啟動器會在 WSL 中啟動上游 CloudCLI，再透過 WebView2 在 WinForms 視窗中開啟原有的網頁介面。CloudCLI 服務與網頁介面由上游專案提供。
+這個啟動器會在 WSL 中啟動上游 CloudCLI 服務，並透過 WinForms 與 WebView2 在 Windows 桌面視窗中顯示原有的網頁介面。安裝檔內含啟動器與 WebView2 執行階段元件，CloudCLI 服務與介面功能由上游專案提供。
 
 [更新紀錄](CHANGELOG.md)
 
-## 部署
+## 部署步驟
 
-1. 在 Windows PowerShell 執行 `wsl -l -q`，查看啟動器會使用哪個發行版。若尚未安裝 WSL，請執行 `wsl --install` 並完成發行版的初次設定。
-2. 在清單中的第一個發行版安裝 Node.js 22 以上版本及 npm。若要自行安裝[上游 CloudCLI](https://github.com/siteboon/claudecodeui)，請執行：
+1. 在 Windows PowerShell 執行 `wsl -l -q`，確認啟動器預設會使用的 WSL 發行版。若尚未安裝 WSL，請先執行 `wsl --install` 並完成初次設定。
+2. 確認清單中的第一個發行版已安裝 Node.js 22 以上版本與 npm。若想自行安裝[上游 CloudCLI](https://github.com/siteboon/claudecodeui)，請執行：
 
    ```bash
    npm install -g @cloudcli-ai/cloudcli
@@ -17,31 +17,38 @@
    cloudcli start --port 3001
    ```
 
-   在 Windows 上用瀏覽器開啟 `http://localhost:3001/`，確認頁面可以載入。接著在 WSL 終端機按 `Ctrl+C` 停止測試服務。下次開啟桌面視窗時，啟動器會自動啟動服務。
-3. 在 Windows 安裝 Microsoft Edge WebView2 Runtime，再下載並執行 [CloudCLI-Setup-2.2.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.0/CloudCLI-Setup-2.2.0.exe)。如需立即啟動，可在安裝完成頁勾選「執行 CloudCLI」，預設不勾選。
-4. 開啟 CloudCLI。選擇「自動設定並啟動」會在畫面透過即時進度條完成背景靜默安裝 WSL、應用程式內建立 Linux 使用者，將獨立版 Node.js 22 LTS 與 CloudCLI 安裝至 WSL 原生 ext4 目錄（預設連接埠 3001），並可按需一併安裝 **Claude Code**、**Cursor CLI** 或 **OpenCode**。選擇「自訂設定或使用現有部署」可指定本機連接埠，偵測到多個開發用發行版時支援選擇 WSL 發行版（自動過濾 Docker/Rancher/Podman 等容器發行版），並支援從 `PATH` 與主流版本管理器（`nvm`、`fnm`、`volta`、`asdf`、`mise`、`nodenv`、`pnpm`、`proto`、`n`、Linuxbrew、Nix 與登入 shell 備援）偵測 Node.js 22+。如果服務由你自行管理，請取消勾選服務未執行時自動啟動的選項。連線成功後會儲存設定。
+   在 Windows 瀏覽器開啟 `http://localhost:3001/` 確認畫面能正常載入後，回到 WSL 終端機按 `Ctrl+C` 停止測試服務，再啟動桌面程式。
+3. 在 Windows 安裝 Microsoft Edge WebView2 Runtime，接著下載並執行 [CloudCLI-Setup-2.2.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.0/CloudCLI-Setup-2.2.0.exe)。安裝完成頁面可勾選「執行 CloudCLI」立即開啟（預設不勾選）。
+4. 開啟 CloudCLI 後選擇設定模式：
+   - **自動設定並啟動**：提供即時進度條，會在背景安裝尚未就緒的 WSL、於視窗內引導建立 Linux 使用者帳號，並將獨立版 Node.js 22 LTS 與 CloudCLI 安裝到 WSL 原生 ext4 目錄（預設連接埠 3001）；也可順便勾選安裝 **Claude Code**、**Cursor CLI** 或 **OpenCode**。
+   - **自訂設定或使用現有部署**：可指定本機連接埠；若環境中裝有多個開發用發行版，可自行挑選目標發行版（Docker／Rancher／Podman 等容器發行版會自動排除），並從 `PATH` 與常見版本管理員（`nvm`、`fnm`、`volta`、`asdf`、`mise`、`nodenv`、`pnpm`、`proto`、`n`、Linuxbrew、Nix 及登入 shell 備援）偵測 Node.js 22+。若服務由你自己管理，取消勾選「服務未執行時自動啟動」即可。連線成功後系統會記住你的設定。
 
-按 `F5` 可重新載入，按 `Ctrl+I` 可開啟開發人員工具。要求開新視窗的連結會交由 Windows 處理。視窗預設採用 Windows 顯示語言，也可以在啟動前將 `CLOUDCLI_LANG` 設為 `en`、`zh-CN` 或 `zh-TW`。
-若要在背景更新，請加上 `/UPDATE` 參數執行安裝程式。更新會使用已登記的安裝目錄。如果找不到已安裝的啟動器，安裝程式會傳回結束代碼 2。
+介面語言預設跟隨 Windows 顯示語言，也可在啟動前設定環境變數 `CLOUDCLI_LANG` 為 `zh-TW`、`zh-CN` 或 `en`。在視窗中按 `F5` 可重新整理，按 `Ctrl+I` 可開啟開發人員工具；需要開新視窗的連結會交由 Windows 預設瀏覽器開啟。
+若要於背景自動更新現有安裝，請加上 `/UPDATE` 參數執行安裝程式；它會讀取已登錄的安裝目錄，找不到既有安裝時則以結束代碼 2 中止。
 
-## 安裝 AI 程式設計 CLI
+## 安裝 AI 程式開發 CLI
 
-CloudCLI 只是工作環境，支援的 AI 程式設計代理（**Claude Code**、**Cursor CLI**、**OpenCode**、**Codex CLI**）運行於 WSL 中：
+CloudCLI 本身是操作工作區，背後實際協作的 AI 代理工具（**Claude Code**、**Cursor CLI**、**OpenCode**、**Codex CLI**）則安裝在 WSL 裡：
 
-- **首次設定一鍵安裝**：選擇「自動設定並啟動」時，可直接勾選要安裝的 **Claude Code**、**Cursor CLI** 或 **OpenCode**。**Codex CLI** 已隨 CloudCLI 附帶，開箱即可直接登入使用。
-- **透過通知區域圖示隨時安裝或更新**：在右下角 CloudCLI 通知區域圖示上按右鍵選擇「**安裝 AI 程式開發工具**」，即可於啟動器視窗內直接安裝或更新 **Claude Code**、**Cursor CLI**、**OpenCode**（`opencode-ai@1.19.6`）或獨立版 **Codex CLI**。安裝後的指令會自動暴露至 `~/.local/bin`，在 CloudCLI 與 WSL 終端機中皆可使用。
-- **登入方式**：可直接於 CloudCLI 的 **設定 → Agents** 頁面登入，或在 WSL 終端機執行一次對應指令。若你自行管理 Node.js（nvm、fnm、Volta 等），詳見 [WSL 中部署 AI 程式設計 CLI 指南](docs/agent-clis.zh-TW.md)。
+- **初次設定時一併安裝**：選擇「自動設定並啟動」時，可直接勾選要安裝的 **Claude Code**、**Cursor CLI** 或 **OpenCode**，在服務首次啟動前就會幫你裝好。**Codex CLI** 已隨 CloudCLI 內建，裝完即可直接登入使用。
+- **從工作列通知區域隨時安裝或更新**：在右下角 CloudCLI 圖示上按右鍵點選「**安裝 AI 程式開發工具**」，就能在啟動器視窗內直接安裝或更新 **Claude Code**、**Cursor CLI**、**OpenCode**（`opencode-ai@1.19.6`）或獨立版 **Codex CLI**。安裝完成後會在 `~/.local/bin` 建立指令，無論在 CloudCLI 還是 WSL 終端機中都能直接呼叫。
+- **登入帳號**：可直接在 CloudCLI 的「**設定 → Agents**」頁面登入，或在 WSL 終端機執行一次對應指令完成驗證。若你平時自行管理 Node.js（如 `nvm`、`fnm`、`Volta` 等），請參閱 [WSL 中部署 AI 程式開發 CLI 指南](docs/agent-clis.zh-TW.md)。
 
 ## 服務與資料
 
-啟動器會先檢查指定的連接埠。若 CloudCLI 已在執行，就直接連線。如果允許自動啟動，連接埠可用時會在 WSL 啟動服務。連接埠遭其他程式占用時會顯示錯誤。關閉視窗後，啟動器會留在工作列的通知區域。從圖示選單選擇「開啟視窗」即可回到 CloudCLI。選擇「結束」會關閉啟動器，並停止由它啟動的服務。另行啟動的服務會繼續執行。如果目前連線的服務停止，啟動器也會結束。
+啟動器會先檢查設定的連接埠：若已有 CloudCLI 服務在執行就會直接連線；若開啟了自動啟動且連接埠可用，則會在 WSL 中啟動服務（若連接埠已被其他程式佔用會顯示錯誤訊息）。關閉視窗時程式會常駐於系統通知區域：選「開啟視窗」可叫回畫面，選「結束」會關閉啟動器並一併停止由它啟動的服務（另行手動啟動的服務會繼續執行；若目前連線的服務中斷，啟動器也會跟著結束）。
 
-啟動器記錄位於安裝目錄下的 `logs\launcher.log`，服務啟動記錄位於同一目錄下的 `logs\server.log`，AI 程式開發工具安裝記錄位於 `logs\ai-cli-install.log`。WebView2 使用者資料儲存在安裝目錄下的 `data\webview2`。若目錄尚未建立，啟動器會嘗試從 `%LOCALAPPDATA%\CloudCLI\webview2` 複製舊資料。解除安裝會刪除安裝目錄中的 `logs` 與 `data`。
+記錄檔與瀏覽器資料皆存放在安裝目錄下：
+
+- `logs\launcher.log`：啟動器本身的執行紀錄。
+- `logs\server.log`：WSL 中 CloudCLI 服務的輸出紀錄。
+- `logs\ai-cli-install.log`：透過啟動器安裝或更新 AI 程式開發工具的紀錄檔。
+- `data\webview2`：WebView2 使用者設定檔目錄（初次啟動時若偵測到 `%LOCALAPPDATA%\CloudCLI\webview2` 有舊資料會自動匯入）。解除安裝時會一併移除 `logs` 與 `data` 目錄。
 
 ## 從原始碼建置
 
-在 WSL 的 Bash 中使用 .NET SDK 和 NSIS 編譯並封裝。所需工具、完整指令與輸出路徑請見[英文 README 的建置說明](README.md#build)。
+在 WSL 的 Bash 環境使用 .NET SDK 與 NSIS 編譯封裝。所需工具、完整指令與輸出路徑請見[英文 README 的建置說明](README.md#build)。
 
 ## 授權條款
 
-本專案的啟動器採用 [GPL-3.0-only](LICENSE)。[上游 CloudCLI](https://github.com/siteboon/claudecodeui/blob/main/LICENSE) 採用 AGPLv3。隨附的 Microsoft WebView2 SDK DLL 適用微軟的授權條款。
+本專案啟動器採用 [GPL-3.0-only](LICENSE) 授權；[上游 CloudCLI](https://github.com/siteboon/claudecodeui/blob/main/LICENSE) 採用 AGPLv3 授權；隨附的 Microsoft WebView2 SDK DLL 適用微軟授權條款。
