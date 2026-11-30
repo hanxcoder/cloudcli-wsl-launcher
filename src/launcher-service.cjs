@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { createRequire } = require("node:module");
 const { spawn } = require("node:child_process");
 
 const [mode, port, hintCli, ...requestedAgents] = process.argv.slice(2);
@@ -11,25 +12,27 @@ const runtime = path.join(home, ".local", "share", "cloudcli-launcher");
 const legacyRuntime = path.join(root, "data", "runtime", process.env.WSL_DISTRO_NAME || "default");
 const agentPrefix = path.join(runtime, "agents");
 const env = { ...process.env, PATH: path.dirname(process.execPath) + ":" + process.env.PATH };
+const localBin = path.join(home, ".local", "bin");
 let log;
 let child;
 let stopping = false;
+let stopSignal = "SIGTERM";
 
 function stop() {
     stopping = true;
     if (child && child.pid) {
-        try { process.kill(-child.pid, "SIGTERM"); }
+        try { process.kill(-child.pid, stopSignal); }
         catch (error) { if (error.code !== "ESRCH") throw error; }
     }
 }
 function isExecutable(file) {
     if (!file) return false;
-    try { fs.accessSync(file, fs.constants.X_OK); return true; }
+    try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); }
     catch { return false; }
 }
 
-function findExecutable(name) {
-    for (const dir of env.PATH.split(":")) {
+function findExecutable(name, searchPath = env.PATH) {
+    for (const dir of searchPath.split(":")) {
         if (!path.isAbsolute(dir)) continue;
         const file = path.join(dir, name);
         if (isExecutable(file)) return file;
@@ -56,14 +59,21 @@ function findManagerCli() {
 async function run(file, args, cwd = home, environment = env, output = log, timeout = 0) {
     if (stopping) return 1;
     return new Promise((resolve, reject) => {
+        stopSignal = timeout ? "SIGKILL" : "SIGTERM";
         child = spawn(file, args, { cwd, env: environment, detached: true, stdio: ["ignore", output, output] });
         const pid = child.pid;
         const timer = timeout && pid && setTimeout(() => {
             try { process.kill(-pid, "SIGKILL"); }
             catch (error) { if (error.code !== "ESRCH") reject(error); }
         }, timeout);
-        child.once("error", reject);
-        child.once("close", code => { clearTimeout(timer); child = undefined; resolve(code ?? 1); });
+        let spawnError;
+        child.once("error", error => { spawnError = error; });
+        child.once("close", code => {
+            clearTimeout(timer);
+            child = undefined;
+            if (spawnError) reject(spawnError);
+            else resolve(code ?? 1);
+        });
     });
 }
 
@@ -74,25 +84,69 @@ function report(stage) {
 
 function agentInstallArgs(key, prefix) {
     const packages = new Map([
-        ["claude", "@anthropic-ai/claude-code"], ["codex", "@openai/codex"], ["gemini", "@google/gemini-cli"]
+        ["claude", "@anthropic-ai/claude-code@latest"],
+        ["opencode", "opencode-ai@1.19.6"],
+        ["codex", "@openai/codex@latest"]
     ]);
     if (!packages.has(key)) throw new Error("Unknown AI CLI");
-    return ["install", "--global", "--no-audit", "--no-fund", "--prefix", prefix, packages.get(key) + "@latest"];
+    return ["install", "--global", "--no-audit", "--no-fund", "--prefix", prefix, packages.get(key)];
 }
 
 async function installAgent(key, output = log) {
+    const deadline = Date.now() + 600000;
+    const execute = (file, args, environment = env) => run(file, args, home, environment, output, Math.max(1, deadline - Date.now()));
+    if (key === "cursor") {
+        const binary = path.join(localBin, "cursor-agent");
+        const existing = findExecutable("cursor-agent") || (isExecutable(binary) && binary);
+        if (existing) return execute(existing, ["--version"]);
+        if (process.getuid() === 0) throw new Error("Install Cursor as a regular WSL user.");
+        // The vendor installer replaces both names, including broken symlinks.
+        for (const name of ["agent", "cursor-agent"]) {
+            if (fs.lstatSync(path.join(localBin, name), { throwIfNoEntry: false }))
+                throw new Error("Existing Cursor install path: " + path.join(localBin, name));
+        }
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cloudcli-cursor-"));
+        try {
+            const script = path.join(tmp, "install.sh");
+            const download = await execute("curl", ["-fsSL", "https://cursor.com/install", "-o", script]);
+            if (download) return download;
+            const code = await execute("bash", [script]);
+            if (code) return code;
+        } finally {
+            fs.rmSync(tmp, { recursive: true, force: true });
+        }
+        return execute(binary, ["--version"]);
+    }
     const args = agentInstallArgs(key, agentPrefix);
     const npm = findExecutable("npm");
-    if (!npm) return 80;
-    const code = await run(npm, args, home, { ...env, npm_config_cache: path.join(runtime, "cache") }, output, 600000);
+    if (!npm) throw new Error("npm not found on PATH");
+    const code = await execute(npm, args, { ...env, npm_config_cache: path.join(runtime, "cache") });
     if (code) return code;
-    const binary = path.join(agentPrefix, "bin", key);
-    if (!isExecutable(binary)) throw new Error("npm completed without installing " + binary);
-    // Keep Linux paths out of the Windows command line and preserve the interactive terminal.
-    const quote = value => "'" + value.replaceAll("'", `'"'"'`) + "'";
-    const login = path.join(agentPrefix, "login-" + key);
-    fs.writeFileSync(login, "export PATH=" + quote(path.dirname(process.execPath)) + ':"$PATH"\nexec ' + quote(binary) + '\n');
-    return 0;
+    return execute(path.join(agentPrefix, "bin", key), ["--version"]);
+}
+
+function servicePath(cli) {
+    const dirs = [path.join(agentPrefix, "bin"), ...env.PATH.split(":")];
+    if (fs.statSync(localBin, { throwIfNoEntry: false })?.isDirectory() && !dirs.includes(localBin)) dirs.push(localBin);
+    const searchPath = dirs.join(":");
+    if (findExecutable("codex", searchPath)) return searchPath;
+    // Resolve against the active CloudCLI entry point, including hoisted npm dependencies.
+    try {
+        const manifest = createRequire(fs.realpathSync(cli)).resolve("@openai/codex/package.json");
+        const binary = path.join(path.dirname(manifest), "bin", "codex.js");
+        if (!isExecutable(binary)) throw new Error("Missing " + binary);
+        const dir = path.join(runtime, "bundled-bin");
+        fs.mkdirSync(dir, { recursive: true });
+        const link = path.join(dir, "codex");
+        const temp = path.join(runtime, "codex-link-" + process.pid);
+        fs.symlinkSync(binary, temp);
+        try { fs.renameSync(temp, link); }
+        finally { fs.rmSync(temp, { force: true }); }
+        return searchPath + ":" + dir;
+    } catch (error) {
+        fs.writeSync(log, "Bundled Codex unavailable: " + error.message + "\n");
+        return searchPath;
+    }
 }
 
 async function main() {
@@ -153,7 +207,7 @@ async function main() {
     }
     if (stopping) return 1;
     report("starting_server");
-    const serviceEnv = { ...env, PATH: path.join(agentPrefix, "bin") + ":" + env.PATH };
+    const serviceEnv = { ...env, PATH: servicePath(cli) };
     return run(cli, ["start", "--port", port], home, serviceEnv);
 }
 
@@ -166,7 +220,10 @@ if (require.main === module) {
     process.stdin.on("error", stop);
     process.on("SIGTERM", stop);
     process.stdin.resume();
-    (installing ? installAgent(port) : main()).then(code => { process.exitCode = code; }).catch(error => {
+    (installing ? installAgent(port) : main()).then(code => {
+        if (installing && code) fs.writeSync(log, port + " install exited with " + code + "\n");
+        process.exitCode = code;
+    }).catch(error => {
         fs.writeSync(log, String(error) + "\n");
         process.exitCode = 1;
     }).finally(() => { process.stdin.destroy(); fs.closeSync(log); });

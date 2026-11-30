@@ -260,7 +260,7 @@ namespace CloudCLI
             if (chosenDistro.Length > 0 && !IsValidDistroName(chosenDistro)) return;
 
             var agents = parts.Length == 5 && parts[4].Length > 0 ? parts[4].Split(',') : new string[0];
-            if (agents.Length > 3 || (mode != "auto" && agents.Length > 0)) return;
+            if (agents.Length > 4 || (mode != "auto" && agents.Length > 0)) return;
             var unique = new System.Collections.Generic.HashSet<string>();
             foreach (string agent in agents)
                 if (AgentName(agent) == null || !unique.Add(agent)) return;
@@ -1416,8 +1416,9 @@ namespace CloudCLI
                             <div class=""opt-desc"">" + Html(autoDesc) + @"</div>
                             <div class=""custom-fields""><div class=""field-hint"">" + Html(T("可选，每个额外约需 1–2 分钟", "選用，每項約需額外 1–2 分鐘", "Optional, allow an extra 1–2 minutes per tool")) + @"</div>
                                 <div class=""agent-checks""><label><input type=""checkbox"" value=""claude""> Claude Code</label>
-                                <label><input type=""checkbox"" value=""codex""> Codex CLI</label>
-                                <label><input type=""checkbox"" value=""gemini""> Gemini CLI</label></div>
+                                <label><input type=""checkbox"" value=""cursor""> Cursor CLI</label>
+                                <label><input type=""checkbox"" value=""opencode""> OpenCode</label>
+                                <label><input type=""checkbox"" value=""codex""> Codex CLI (" + Html(CodexNote) + @")</label></div>
                             </div>
                         </div>
                         <div class=""option" + (!isAuto ? " selected" : "") + @""" id=""optCustom"" tabindex=""0"" role=""radio"" aria-checked=""" + (!isAuto ? "true" : "false") + @""">
@@ -1973,13 +1974,16 @@ namespace CloudCLI
             };
         }
 
+        static string CodexNote { get { return T("已内置，可选独立更新", "已內建，可選擇獨立更新", "Built in, standalone update optional"); } }
+
         static string AgentName(string key)
         {
             switch (key)
             {
                 case "claude": return "Claude Code";
                 case "codex": return "Codex CLI";
-                case "gemini": return "Gemini CLI";
+                case "cursor": return "Cursor CLI";
+                case "opencode": return "OpenCode";
                 default: return null;
             }
         }
@@ -2015,7 +2019,6 @@ namespace CloudCLI
                 var distros = await Task.Run(delegate { return ListDistros(); });
                 if (dialog.IsDisposed) return;
                 bool allowInitialPage = true;
-                string loginCommand = null;
                 view.CoreWebView2.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e)
                 {
                     e.Cancel = !allowInitialPage || !(e.Uri == "about:blank" || e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase));
@@ -2027,17 +2030,9 @@ namespace CloudCLI
                     if (busy || allowInitialPage || !(e.Source == "about:blank" || e.Source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))) return;
                     string message;
                     try { message = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; } catch (InvalidOperationException) { return; }
-                    if (message == "copy")
-                    {
-                        if (loginCommand != null)
-                            try { Clipboard.SetText(loginCommand); }
-                            catch (ExternalException) { MessageBox.Show(dialog, T("剪贴板忙，请重试。", "剪貼簿忙碌中，請重試。", "Clipboard is busy. Please try again.")); }
-                        return;
-                    }
                     var parts = message.Split('|');
                     if (parts.Length != 2 || !distros.Contains(parts[0]) ||
                         AgentName(parts[1]) == null) return;
-                    loginCommand = null;
                     busy = true;
                     string result;
                     try
@@ -2057,20 +2052,17 @@ namespace CloudCLI
                             throw new TimeoutException(T("安装超时。", "安裝逾時。", "Installation timed out."));
                         }
                         if (install.ExitCode != 0)
-                            throw new InvalidOperationException(T("请检查 Node.js、npm 及网络连接。详见 logs/ai-cli-install.log。",
-                                "請檢查 Node.js、npm 及網路連線。詳見 logs/ai-cli-install.log。",
-                                "Check Node.js, npm and your network connection. See logs/ai-cli-install.log.") + " (" + install.ExitCode + ")");
-                        // Bare GUIDs work in both cmd and PowerShell when a distro name contains spaces.
-                        loginCommand = "wsl " + DistroArgument(distro).Replace("{", "").Replace("}", "") + " --cd ~ --exec /bin/sh .local/share/cloudcli-launcher/agents/login-" + parts[1];
-                        result = T("安装完成。在 Windows 命令提示符或 PowerShell 中运行以下命令登录。登录后重启 CloudCLI 服务。",
-                            "安裝完成。在 Windows 命令提示字元或 PowerShell 執行以下指令登入。登入後請重新啟動 CloudCLI 服務。",
-                            "Installed. Run this command in Windows Command Prompt or PowerShell to sign in. Then restart the CloudCLI service.")
-                            + "\n\n" + loginCommand;
-                        if (setupMode == "connect" || ownedServer == null)
-                            result += "\n\n" + T("自行启动服务时，请把以下目录加入服务的 PATH：",
-                                "自行啟動服務時，請將以下目錄加入服務的 PATH：",
-                                "For an independently managed service, add this directory to its PATH: ")
-                                + "~/.local/share/cloudcli-launcher/agents/bin";
+                            throw new InvalidOperationException(T("安装未完成，请查看详细原因： logs/ai-cli-install.log。",
+                                "安裝未完成，請查看詳細原因： logs/ai-cli-install.log。",
+                                "Installation did not finish. See logs/ai-cli-install.log.") + " (" + install.ExitCode + ")");
+                        result = T("工具已就绪。请在 CloudCLI 的首次引导或设置中登录。", "工具已就緒。請在 CloudCLI 的初次設定或設定頁登入。",
+                            "Ready. Sign in from CloudCLI onboarding or settings.");
+                        if (ownedServer != null)
+                            result += "\n" + T("请从托盘退出并重新打开 CloudCLI，使更改生效。", "請從通知區域結束並重新開啟 CloudCLI，讓變更生效。",
+                                "Exit CloudCLI from the tray and reopen it to apply the change.");
+                        else if (connected || setupMode == "connect")
+                            result += "\n" + T("请确认自管服务的 PATH 包含工具和 Node 所在目录，然后重启该服务。", "請確認自管服務的 PATH 包含工具與 Node 所在目錄，然後重新啟動該服務。",
+                                "Include the tool and Node directories in your service PATH, then restart that service.");
                     }
                     catch (Exception err) { result = err.Message; Log("AI CLI setup: " + result); }
                     finally
@@ -2078,7 +2070,7 @@ namespace CloudCLI
                         if (install != null) { install.Dispose(); install = null; }
                         busy = false;
                     }
-                    if (!dialog.IsDisposed) view.CoreWebView2.PostWebMessageAsString((loginCommand == null ? "0" : "1") + result);
+                    if (!dialog.IsDisposed) view.CoreWebView2.PostWebMessageAsString(result);
                 };
                 var options = new StringBuilder();
                 foreach (string d in distros)
@@ -2090,23 +2082,21 @@ namespace CloudCLI
                     fieldset{padding:8px;border:1px solid var(--border)}pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;margin-top:12px}
                     </style><main><h1>" + Html(title) + "</h1><label>" + Html(T("WSL 发行版", "WSL 發行版", "WSL distribution"))
                     + "<select id='d'>" + options + "</select></label><fieldset><legend>" + Html(action)
-                    + "</legend><button value='claude'>Claude Code</button><button value='codex'>Codex CLI</button><button value='gemini'>Gemini CLI</button></fieldset>"
+                    + "</legend><button value='claude'>Claude Code</button><button value='cursor'>Cursor CLI</button><button value='opencode'>OpenCode</button><button value='codex'>Codex CLI (" + Html(CodexNote) + ")</button></fieldset>"
                     + "<p id='wait' style='display:none'><progress></progress> <span></span></p><pre role='status' id='result'>"
                     + (distros.Count == 0 ? Html(T("请先配置 WSL 发行版。", "請先設定 WSL 發行版。", "Set up a WSL distribution first.")) : "")
-                    + "</pre><button id='copy' hidden>" + Html(T("复制命令", "複製指令", "Copy command")) + @"</button></main><script>
+                    + @"</pre></main><script>
                     const d=document.querySelector('select'), group=document.querySelector('fieldset'), wait=document.querySelector('#wait'), result=document.querySelector('#result');
-                    const copy=document.querySelector('#copy');
-                    copy.onclick=()=>chrome.webview.postMessage('copy');
                     group.disabled=!d.value;
                     let timer;
                     group.onclick=e=>{
                         if(!e.target.value || group.disabled)return;
-                        group.disabled=d.disabled=true;copy.hidden=true;result.textContent='';wait.style.display='block';
+                        group.disabled=d.disabled=true;result.textContent='';wait.style.display='block';
                         const start=Date.now(), tick=()=>wait.querySelector('span').textContent=Math.floor((Date.now()-start)/1000)+' s';
                         tick();timer=setInterval(tick,1000);
                         chrome.webview.postMessage(d.value+'|'+e.target.value);
                     };
-                    chrome.webview.addEventListener('message',e=>{clearInterval(timer);wait.style.display='none';copy.hidden=e.data[0]!=='1';result.textContent=e.data.slice(1);group.disabled=d.disabled=false;});
+                    chrome.webview.addEventListener('message',e=>{clearInterval(timer);wait.style.display='none';result.textContent=e.data;group.disabled=d.disabled=false;});
                     </script>");
             }
             catch (Exception err)
