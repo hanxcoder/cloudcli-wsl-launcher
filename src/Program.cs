@@ -1232,6 +1232,23 @@ namespace CloudCLI
                 .option.selected .custom-fields {
                     display: flex;
                 }
+                .agent-checks {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 10px 16px;
+                }
+                .agent-checks label {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    font-size: 13px;
+                    color: var(--text);
+                    cursor: pointer;
+                }
+                .agent-checks input {
+                    accent-color: var(--accent);
+                    cursor: pointer;
+                }
                 .field-row {
                     display: flex;
                     align-items: center;
@@ -1398,7 +1415,7 @@ namespace CloudCLI
                             </div>
                             <div class=""opt-desc"">" + Html(autoDesc) + @"</div>
                             <div class=""custom-fields""><div class=""field-hint"">" + Html(T("可选，每个额外约需 1–2 分钟", "選用，每項約需額外 1–2 分鐘", "Optional, allow an extra 1–2 minutes per tool")) + @"</div>
-                                <div><label><input type=""checkbox"" value=""claude""> Claude Code</label>
+                                <div class=""agent-checks""><label><input type=""checkbox"" value=""claude""> Claude Code</label>
                                 <label><input type=""checkbox"" value=""codex""> Codex CLI</label>
                                 <label><input type=""checkbox"" value=""gemini""> Gemini CLI</label></div>
                             </div>
