@@ -171,6 +171,12 @@ namespace CloudCLI
                 web.CoreWebView2.Settings.AreDevToolsEnabled = true;
                 web.CoreWebView2.Settings.IsStatusBarEnabled = false;
                 web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+                await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+                    "if(location.protocol==='http:'){var f=function(){var s=document.createElement('style');" +
+                    "s.textContent='input::-ms-reveal,input::-ms-clear{display:none!important}';" +
+                    "(document.head||document.documentElement).appendChild(s);};" +
+                    "if(document.head)f();else document.addEventListener('DOMContentLoaded',f,{once:true});}");
+                if (exiting) return false;
                 web.CoreWebView2.NewWindowRequested += delegate (object s, CoreWebView2NewWindowRequestedEventArgs e)
                 {
                     e.Handled = true;
@@ -3015,9 +3021,12 @@ namespace CloudCLI
             if (homeTrim.Length > 0)
             {
                 string ext4Node = homeTrim + "/.local/share/cloudcli-launcher/node/bin/node";
-                string ext4Ver = CaptureWsl(prefix + QuoteArgument(ext4Node) + " --version");
-                if (Version.TryParse(ext4Ver.TrimStart('v'), out parsed) && parsed.Major >= 22)
-                    return ext4Node;
+                if (File.Exists(@"\\wsl.localhost\" + distro + ext4Node.Replace('/', '\\')))
+                {
+                    string ext4Ver = CaptureWsl(prefix + QuoteArgument(ext4Node) + " --version");
+                    if (Version.TryParse(ext4Ver.TrimStart('v'), out parsed) && parsed.Major >= 22)
+                        return ext4Node;
+                }
             }
 
             string managedWin = Path.Combine(AppDir, "data", "runtime", distro, "node", "bin", "node");
