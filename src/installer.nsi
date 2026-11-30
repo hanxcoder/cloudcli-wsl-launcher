@@ -38,22 +38,29 @@ VIAddVersionKey "LegalCopyright" "local"
 LangString UNINST_LNK ${LANG_ENGLISH} "Uninstall CloudCLI"
 LangString UNINST_LNK ${LANG_SIMPCHINESE} "卸载 CloudCLI"
 LangString UNINST_LNK ${LANG_TRADCHINESE} "解除安裝 CloudCLI"
+LangString UNINST_LOCKED ${LANG_ENGLISH} "CloudCLI is still running and could not be closed. Exit CloudCLI from the tray and run uninstall again."
+LangString UNINST_LOCKED ${LANG_SIMPCHINESE} "CloudCLI 仍在运行且无法自动关闭。请先从系统托盘退出 CloudCLI，然后重新运行卸载。"
+LangString UNINST_LOCKED ${LANG_TRADCHINESE} "CloudCLI 仍在執行且無法自動關閉。請先從系統匣結束 CloudCLI，然後重新執行解除安裝。"
+
+!macro StopCloudCli
+  nsExec::Exec 'taskkill /IM CloudCLI.exe /T /F'
+  Pop $R0
+  Sleep 800
+!macroend
 
 Function .onInit
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/UPDATE" $R1
-  IfErrors closeLauncher
-  StrCmp $R1 "" 0 closeLauncher
+  IfErrors doneInit
+  StrCmp $R1 "" 0 doneInit
   SetSilent silent
   ReadRegStr $R0 HKCU "Software\CloudCLI" "InstallDir"
   StrCmp $R0 "" missingInstall
   IfFileExists "$R0\CloudCLI.exe" 0 missingInstall
   StrCpy $INSTDIR $R0
 
-  closeLauncher:
-    nsExec::Exec 'taskkill /IM CloudCLI.exe /F'
-    Pop $R0
+  doneInit:
     Return
 
   missingInstall:
@@ -62,6 +69,7 @@ Function .onInit
 FunctionEnd
 
 Section "CloudCLI" SecMain
+  !insertmacro StopCloudCli
   SetOutPath "$INSTDIR"
   File "launcher-service.cjs"
   File "CloudCLI.exe"
@@ -89,6 +97,17 @@ Section "CloudCLI" SecMain
 SectionEnd
 
 Section "Uninstall"
+  !insertmacro StopCloudCli
+  Delete "$INSTDIR\CloudCLI.exe"
+  IfFileExists "$INSTDIR\CloudCLI.exe" 0 exeRemoved
+  !insertmacro StopCloudCli
+  Sleep 500
+  Delete "$INSTDIR\CloudCLI.exe"
+  IfFileExists "$INSTDIR\CloudCLI.exe" 0 exeRemoved
+  MessageBox MB_OK|MB_ICONSTOP "$(UNINST_LOCKED)"
+  Abort
+
+  exeRemoved:
   Delete "$DESKTOP\CloudCLI.lnk"
   Delete "$SMPROGRAMS\CloudCLI\CloudCLI.lnk"
   Delete "$SMPROGRAMS\CloudCLI\Uninstall CloudCLI.lnk"
@@ -97,11 +116,14 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\CloudCLI"
   RMDir /r "$INSTDIR\logs"
   RMDir /r "$INSTDIR\data"
+  IfFileExists "$INSTDIR\data\*.*" 0 dataRemoved
+  Sleep 800
+  RMDir /r "$INSTDIR\data"
+  dataRemoved:
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\WebView2-LICENSE.txt"
   Delete "$INSTDIR\WebView2-NOTICE.txt"
   Delete "$INSTDIR\launcher-service.cjs"
-  Delete "$INSTDIR\CloudCLI.exe"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\Microsoft.Web.WebView2.Core.dll"
   Delete "$INSTDIR\Microsoft.Web.WebView2.WinForms.dll"
