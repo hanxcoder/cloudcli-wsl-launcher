@@ -70,12 +70,6 @@ INSTALL`);
             await assert.rejects(launch("install-agent", "cursor"));
             executable(cursor, 'echo verified-cursor');
         } else {
-            fs.mkdirSync(localBin, { recursive: true });
-            const alias = path.join(localBin, "agent");
-            fs.symlinkSync("user-managed-missing-target", alias);
-            await assert.rejects(launch("install-agent", "cursor"));
-            assert.equal(fs.readlinkSync(alias), "user-managed-missing-target");
-            fs.unlinkSync(alias);
             fs.writeFileSync(path.join(home, "cancel-download"), "");
             const install = launch("install-agent", "cursor");
             const cancelled = assert.rejects(install);
@@ -108,7 +102,11 @@ INSTALL`);
         assert.match(readLog("server.log"), /bundled login/);
         assert.deepEqual(fs.readdirSync(path.join(runtime, "bundled-bin")), ["codex"]);
         await launch("install-agent", "cursor");
-        if (process.getuid() !== 0) assert.equal(fs.readFileSync(path.join(home, "downloads"), "utf8"), "download\n");
+        if (process.getuid() !== 0) assert.equal(fs.readFileSync(path.join(home, "downloads"), "utf8"), "download\ndownload\n");
+        for (const key of ["claude", "opencode"]) {
+            const localRun = await execFile(path.join(localBin, key), ["--version"], { env });
+            assert.ok(localRun.stdout.includes("verified " + path.join(agents, "bin", key)));
+        }
         await assert.rejects(launch("install-agent", "gemini"));
         executable(path.join(home, "codex"), 'echo "user $1"');
         const restart = await launch("auto", "3001");
@@ -116,6 +114,8 @@ INSTALL`);
         assert.match(readLog("server.log"), /user login/);
         fs.writeFileSync(path.join(home, "allow-codex"), "");
         await launch("install-agent", "codex");
+        const codexRun = await execFile(path.join(localBin, "codex"), ["--version"], { env });
+        assert.ok(codexRun.stdout.includes("verified " + path.join(agents, "bin/codex")));
         assert.ok(readLog("ai-cli-install.log").includes("verified " + path.join(agents, "bin/codex")));
         assert.ok(!fs.readdirSync(agents).some(name => name.startsWith("login-")));
     } finally {

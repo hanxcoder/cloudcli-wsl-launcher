@@ -92,19 +92,28 @@ function agentInstallArgs(key, prefix) {
     return ["install", "--global", "--no-audit", "--no-fund", "--prefix", prefix, packages.get(key)];
 }
 
+function shellQuote(value) {
+    return "'" + value.replaceAll("'", `'"'"'`) + "'";
+}
+
+function exposeLocalCommand(key, target) {
+    if (!isExecutable(target)) throw new Error("npm completed without installing " + target);
+    fs.mkdirSync(localBin, { recursive: true });
+    const wrapper = path.join(localBin, key);
+    const temp = path.join(localBin, `.${key}.tmp.${process.pid}`);
+    const script = "#!/bin/sh\nPATH=\"$PATH\":" + shellQuote(path.dirname(process.execPath)) + "\nexport PATH\nexec " + shellQuote(target) + ' "$@"\n';
+    fs.writeFileSync(temp, script, { mode: 0o755 });
+    try { fs.renameSync(temp, wrapper); }
+    finally { fs.rmSync(temp, { force: true }); }
+    return wrapper;
+}
+
 async function installAgent(key, output = log) {
     const deadline = Date.now() + 600000;
     const execute = (file, args, environment = env) => run(file, args, home, environment, output, Math.max(1, deadline - Date.now()));
     if (key === "cursor") {
         const binary = path.join(localBin, "cursor-agent");
-        const existing = findExecutable("cursor-agent") || (isExecutable(binary) && binary);
-        if (existing) return execute(existing, ["--version"]);
         if (process.getuid() === 0) throw new Error("Install Cursor as a regular WSL user.");
-        // The vendor installer replaces both names, including broken symlinks.
-        for (const name of ["agent", "cursor-agent"]) {
-            if (fs.lstatSync(path.join(localBin, name), { throwIfNoEntry: false }))
-                throw new Error("Existing Cursor install path: " + path.join(localBin, name));
-        }
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cloudcli-cursor-"));
         try {
             const script = path.join(tmp, "install.sh");
@@ -122,7 +131,8 @@ async function installAgent(key, output = log) {
     if (!npm) throw new Error("npm not found on PATH");
     const code = await execute(npm, args, { ...env, npm_config_cache: path.join(runtime, "cache") });
     if (code) return code;
-    return execute(path.join(agentPrefix, "bin", key), ["--version"]);
+    const wrapper = exposeLocalCommand(key, path.join(agentPrefix, "bin", key));
+    return execute(wrapper, ["--version"]);
 }
 
 function servicePath(cli) {
