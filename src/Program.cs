@@ -251,21 +251,26 @@ namespace CloudCLI
             if (setupSubmitting) return;
 
             string[] parts = message.Split('|');
-            if ((parts.Length != 3 && parts.Length != 4) || parts[0] != "submit") return;
+            if ((parts.Length < 3 || parts.Length > 5) || parts[0] != "submit") return;
             string mode = parts[1];
             int chosenPort;
             if (mode != "auto" && mode != "existing" && mode != "connect") return;
             if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out chosenPort) || chosenPort < 1 || chosenPort > 65535) return;
-            string chosenDistro = parts.Length == 4 ? parts[3].Trim() : "";
+            string chosenDistro = parts.Length >= 4 ? parts[3].Trim() : "";
             if (chosenDistro.Length > 0 && !IsValidDistroName(chosenDistro)) return;
 
+            var agents = parts.Length == 5 && parts[4].Length > 0 ? parts[4].Split(',') : new string[0];
+            if (agents.Length > 3 || (mode != "auto" && agents.Length > 0)) return;
+            var unique = new System.Collections.Generic.HashSet<string>();
+            foreach (string agent in agents)
+                if (AgentName(agent) == null || !unique.Add(agent)) return;
             setupSubmitting = true;
             setupMode = mode;
             setupDistro = (mode == "existing" && chosenDistro.Length > 0) ? chosenDistro : null;
             Port = mode == "auto" ? 3001 : chosenPort;
             try
             {
-                await StartFromWindowAsync(true);
+                await StartFromWindowAsync(true, agents);
             }
             finally
             {
@@ -1392,6 +1397,11 @@ namespace CloudCLI
                                 </div>
                             </div>
                             <div class=""opt-desc"">" + Html(autoDesc) + @"</div>
+                            <div class=""custom-fields""><div class=""field-hint"">" + Html(T("可选，每个额外约需 1–2 分钟", "選用，每項約需額外 1–2 分鐘", "Optional, allow an extra 1–2 minutes per tool")) + @"</div>
+                                <div><label><input type=""checkbox"" value=""claude""> Claude Code</label>
+                                <label><input type=""checkbox"" value=""codex""> Codex CLI</label>
+                                <label><input type=""checkbox"" value=""gemini""> Gemini CLI</label></div>
+                            </div>
                         </div>
                         <div class=""option" + (!isAuto ? " selected" : "") + @""" id=""optCustom"" tabindex=""0"" role=""radio"" aria-checked=""" + (!isAuto ? "true" : "false") + @""">
                             <div class=""opt-head"">
@@ -1477,6 +1487,7 @@ namespace CloudCLI
                         if (e.target === optCustom) portInput.focus();
                     });
                     optAuto.addEventListener('keydown', function(e) {
+                        if (e.target !== optAuto) return;
                         if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); selectMode('auto'); }
                     });
                     optCustom.addEventListener('keydown', function(e) {
@@ -1511,7 +1522,8 @@ namespace CloudCLI
                         submitting = true;
                         submitBtn.disabled = true;
                         btnLabel.textContent = '" + JsEscape(startingText) + @"';
-                        window.chrome.webview.postMessage('submit|' + resolvedMode + '|' + resolvedPort + '|' + resolvedDistro);
+                        var agents = resolvedMode === 'auto' ? Array.from(optAuto.querySelectorAll('input:checked'), el => el.value).join(',') : '';
+                        window.chrome.webview.postMessage('submit|' + resolvedMode + '|' + resolvedPort + '|' + resolvedDistro + '|' + agents);
                     }
 
                     submitBtn.addEventListener('click', submit);
@@ -1524,13 +1536,13 @@ namespace CloudCLI
                 </script></body></html>";
         }
 
-        async Task StartFromWindowAsync(bool configure)
+        async Task StartFromWindowAsync(bool configure, string[] agents)
         {
             string initialText = T("正在启动 CloudCLI…", "正在啟動 CloudCLI…", "Starting CloudCLI…");
             ResetProgress();
             ShowProgress("");
             status.Text = initialText;
-            await BootAsync(configure);
+            await BootAsync(configure, agents);
             if (!connected && !exiting) await ShowSetupAsync(status.Text);
         }
 
@@ -1940,8 +1952,19 @@ namespace CloudCLI
                 bool ready = await EnsureWebViewAsync();
                 if (exiting || !ready) return;
                 if (setupMode == null) await ShowSetupAsync(null);
-                else await StartFromWindowAsync(false);
+                else await StartFromWindowAsync(false, new string[0]);
             };
+        }
+
+        static string AgentName(string key)
+        {
+            switch (key)
+            {
+                case "claude": return "Claude Code";
+                case "codex": return "Codex CLI";
+                case "gemini": return "Gemini CLI";
+                default: return null;
+            }
         }
 
         Form agentWindow;
@@ -1974,17 +1997,30 @@ namespace CloudCLI
                 await view.EnsureCoreWebView2Async(null);
                 var distros = await Task.Run(delegate { return ListDistros(); });
                 if (dialog.IsDisposed) return;
+                bool allowInitialPage = true;
+                string loginCommand = null;
                 view.CoreWebView2.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e)
-                { if (e.Uri != "about:blank") e.Cancel = true; };
+                {
+                    e.Cancel = !allowInitialPage || !(e.Uri == "about:blank" || e.Uri.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase));
+                    if (!e.Cancel) allowInitialPage = false;
+                };
                 view.CoreWebView2.NewWindowRequested += delegate(object sender, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; };
                 view.CoreWebView2.WebMessageReceived += async delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e)
                 {
-                    if (busy || e.Source != "about:blank") return;
+                    if (busy || allowInitialPage || !(e.Source == "about:blank" || e.Source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))) return;
                     string message;
                     try { message = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; } catch (InvalidOperationException) { return; }
+                    if (message == "copy")
+                    {
+                        if (loginCommand != null)
+                            try { Clipboard.SetText(loginCommand); }
+                            catch (ExternalException) { MessageBox.Show(dialog, T("剪贴板忙，请重试。", "剪貼簿忙碌中，請重試。", "Clipboard is busy. Please try again.")); }
+                        return;
+                    }
                     var parts = message.Split('|');
                     if (parts.Length != 2 || !distros.Contains(parts[0]) ||
-                        (parts[1] != "claude" && parts[1] != "codex" && parts[1] != "gemini")) return;
+                        AgentName(parts[1]) == null) return;
+                    loginCommand = null;
                     busy = true;
                     string result;
                     try
@@ -1995,24 +2031,24 @@ namespace CloudCLI
                         var psi = new ProcessStartInfo("wsl.exe", DistroArgument(distro) + " --exec " + QuoteArgument(node)
                             + " ./launcher-service.cjs install-agent " + parts[1]) {
                             WorkingDirectory = AppDir, UseShellExecute = false, CreateNoWindow = true,
-                            RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
+                            RedirectStandardInput = true };
                         install = Process.Start(psi);
-                        var output = install.StandardOutput.ReadToEndAsync();
                         bool finished = await Task.Run(delegate { return install.WaitForExit(600000); });
                         if (!finished)
                         {
                             install.StandardInput.Close();
                             throw new TimeoutException(T("安装超时。", "安裝逾時。", "Installation timed out."));
                         }
-                        string command = (await output).Trim();
-                        if (install.ExitCode != 0 || command.Length == 0)
+                        if (install.ExitCode != 0)
                             throw new InvalidOperationException(T("请检查 Node.js、npm 及网络连接。详见 logs/ai-cli-install.log。",
                                 "請檢查 Node.js、npm 及網路連線。詳見 logs/ai-cli-install.log。",
                                 "Check Node.js, npm and your network connection. See logs/ai-cli-install.log.") + " (" + install.ExitCode + ")");
-                        result = string.Format(T("安装完成。在 {0} 的 WSL 终端运行以下命令，按提示登录。登录后重启 CloudCLI 服务。",
-                            "安裝完成。在 {0} 的 WSL 終端機執行以下指令，依提示登入。登入後請重新啟動 CloudCLI 服務。",
-                            "Installed. Run this command in your {0} WSL terminal and follow the sign-in prompts. Then restart the CloudCLI service."), distro)
-                            + "\n\n" + command;
+                        // Bare GUIDs work in both cmd and PowerShell when a distro name contains spaces.
+                        loginCommand = "wsl " + DistroArgument(distro).Replace("{", "").Replace("}", "") + " --cd ~ --exec /bin/sh .local/share/cloudcli-launcher/agents/login-" + parts[1];
+                        result = T("安装完成。在 Windows 命令提示符或 PowerShell 中运行以下命令登录。登录后重启 CloudCLI 服务。",
+                            "安裝完成。在 Windows 命令提示字元或 PowerShell 執行以下指令登入。登入後請重新啟動 CloudCLI 服務。",
+                            "Installed. Run this command in Windows Command Prompt or PowerShell to sign in. Then restart the CloudCLI service.")
+                            + "\n\n" + loginCommand;
                         if (setupMode == "connect" || ownedServer == null)
                             result += "\n\n" + T("自行启动服务时，请把以下目录加入服务的 PATH：",
                                 "自行啟動服務時，請將以下目錄加入服務的 PATH：",
@@ -2025,7 +2061,7 @@ namespace CloudCLI
                         if (install != null) { install.Dispose(); install = null; }
                         busy = false;
                     }
-                    if (!dialog.IsDisposed) view.CoreWebView2.PostWebMessageAsString(result);
+                    if (!dialog.IsDisposed) view.CoreWebView2.PostWebMessageAsString((loginCommand == null ? "0" : "1") + result);
                 };
                 var options = new StringBuilder();
                 foreach (string d in distros)
@@ -2040,18 +2076,20 @@ namespace CloudCLI
                     + "</legend><button value='claude'>Claude Code</button><button value='codex'>Codex CLI</button><button value='gemini'>Gemini CLI</button></fieldset>"
                     + "<p id='wait' style='display:none'><progress></progress> <span></span></p><pre role='status' id='result'>"
                     + (distros.Count == 0 ? Html(T("请先配置 WSL 发行版。", "請先設定 WSL 發行版。", "Set up a WSL distribution first.")) : "")
-                    + @"</pre></main><script>
+                    + "</pre><button id='copy' hidden>" + Html(T("复制命令", "複製指令", "Copy command")) + @"</button></main><script>
                     const d=document.querySelector('select'), group=document.querySelector('fieldset'), wait=document.querySelector('#wait'), result=document.querySelector('#result');
+                    const copy=document.querySelector('#copy');
+                    copy.onclick=()=>chrome.webview.postMessage('copy');
                     group.disabled=!d.value;
                     let timer;
                     group.onclick=e=>{
                         if(!e.target.value || group.disabled)return;
-                        group.disabled=d.disabled=true;result.textContent='';wait.style.display='block';
+                        group.disabled=d.disabled=true;copy.hidden=true;result.textContent='';wait.style.display='block';
                         const start=Date.now(), tick=()=>wait.querySelector('span').textContent=Math.floor((Date.now()-start)/1000)+' s';
                         tick();timer=setInterval(tick,1000);
                         chrome.webview.postMessage(d.value+'|'+e.target.value);
                     };
-                    chrome.webview.addEventListener('message',e=>{clearInterval(timer);wait.style.display='none';result.textContent=e.data;group.disabled=d.disabled=false;});
+                    chrome.webview.addEventListener('message',e=>{clearInterval(timer);wait.style.display='none';copy.hidden=e.data[0]!=='1';result.textContent=e.data.slice(1);group.disabled=d.disabled=false;});
                     </script>");
             }
             catch (Exception err)
@@ -2135,7 +2173,7 @@ namespace CloudCLI
             if (!exiting) serviceMonitor.Start();
         }
 
-        async Task BootAsync(bool configure)
+        async Task BootAsync(bool configure, string[] agents)
         {
             int activeStep = 0;
             try
@@ -2149,7 +2187,7 @@ namespace CloudCLI
                     if (setupMode == "connect") throw new InvalidOperationException(T(
                         "请先启动已有的 CloudCLI 服务，然后重试。", "請先啟動現有的 CloudCLI 服務，再試一次。",
                         "Start your CloudCLI service, then try again."));
-                    await StartServerAsync(delegate (int step) { activeStep = step; });
+                    await StartServerAsync(agents, delegate (int step) { activeStep = step; });
                 }
                 else
                 {
@@ -2159,6 +2197,8 @@ namespace CloudCLI
                     UpdateStep(1, "done", skipped);
                     UpdateStep(2, "done", skipped);
                 }
+                if (agents.Length > 0 && ownedServer == null && !exiting)
+                    tray.ShowBalloonTip(5000, "CloudCLI", T("已连接运行中的服务。请从托盘安装所选 AI 工具。", "已連線至執行中的服務。請從通知區域安裝所選 AI 工具。", "Connected to a running service. Install the selected AI tools from the tray."), ToolTipIcon.Info);
                 if (configure && !exiting) SaveSetup();
             }
             catch (Exception e)
@@ -2177,7 +2217,7 @@ namespace CloudCLI
             await ShowPage();
         }
 
-        async Task StartServerAsync(Action<int> setActiveStep)
+        async Task StartServerAsync(string[] agents, Action<int> setActiveStep)
         {
             setActiveStep(0);
             UpdateStep(0, "active", T("正在检测已安装的 WSL 发行版…", "正在偵測已安裝的 WSL 發行版…", "Detecting WSL distribution…"));
@@ -2279,7 +2319,8 @@ namespace CloudCLI
             UpdateStep(2, "active", T("正在检查 WSL 中的 CloudCLI…", "正在檢查 WSL 中的 CloudCLI…", "Checking CloudCLI in WSL…"));
             string launcherArgs = DistroArgument(distro)
                 + " --exec " + QuoteArgument(node) + " ./launcher-service.cjs " + setupMode + " " + Port
-                + (!string.IsNullOrEmpty(cloudCliPath) ? " " + QuoteArgument(cloudCliPath) : "");
+                + (!string.IsNullOrEmpty(cloudCliPath) ? " " + QuoteArgument(cloudCliPath) : (agents.Length > 0 ? " -" : ""))
+                + (agents.Length > 0 ? " " + string.Join(" ", agents) : "");
             var processInfo = new ProcessStartInfo("wsl.exe", launcherArgs)
             {
                 WorkingDirectory = AppDir,
@@ -2290,20 +2331,19 @@ namespace CloudCLI
                 StandardOutputEncoding = Encoding.UTF8
             };
             ownedServer = Process.Start(processInfo);
-            bool installingCli = false;
+            int phaseLimitSeconds = 120;
             long phaseStartTicks = Stopwatch.GetTimestamp();
-            Task progressReader = ReadServerProgressAsync(ownedServer, setActiveStep, delegate (bool isInstalling)
+            Task progressReader = ReadServerProgressAsync(ownedServer, setActiveStep, delegate (int seconds)
             {
-                Volatile.Write(ref installingCli, isInstalling);
+                Volatile.Write(ref phaseLimitSeconds, seconds);
                 Interlocked.Exchange(ref phaseStartTicks, Stopwatch.GetTimestamp());
             });
 
             var startup = Stopwatch.StartNew();
-            while (startup.Elapsed < TimeSpan.FromSeconds(720))
+            while (startup.Elapsed < TimeSpan.FromSeconds(720 + agents.Length * 620))
             {
-                TimeSpan phaseLimit = Volatile.Read(ref installingCli) ? TimeSpan.FromSeconds(600) : TimeSpan.FromSeconds(120);
                 double phaseElapsedSec = (Stopwatch.GetTimestamp() - Interlocked.Read(ref phaseStartTicks)) / (double)Stopwatch.Frequency;
-                if (phaseElapsedSec >= phaseLimit.TotalSeconds) break;
+                if (phaseElapsedSec >= Volatile.Read(ref phaseLimitSeconds)) break;
 
                 state = await Task.Run(delegate { return Probe(); });
                 if (exiting) return;
@@ -2361,7 +2401,7 @@ namespace CloudCLI
             throw new Exception(T("等待服务启动超时。请查看日志 logs\\launcher.log 与 logs\\server.log", "等候服務啟動逾時。請查看記錄檔 logs\\launcher.log 與 logs\\server.log", "Timed out waiting for CloudCLI to start. Check logs\\launcher.log and logs\\server.log"));
         }
 
-        async Task ReadServerProgressAsync(Process server, Action<int> setActiveStep, Action<bool> setInstallingCli)
+        async Task ReadServerProgressAsync(Process server, Action<int> setActiveStep, Action<int> beginPhase)
         {
             if (server == null) return;
             try
@@ -2378,20 +2418,30 @@ namespace CloudCLI
                     }
                     else if (line == "PROGRESS:installing_cli")
                     {
-                        setInstallingCli(true);
+                        beginPhase(600);
                         setActiveStep(2);
                         UpdateStep(2, "active", T("正在通过 npm 安装 CloudCLI 到 WSL 独立目录（首次可能需要 3–5 分钟）…", "正在透過 npm 安裝 CloudCLI 到 WSL 獨立目錄（首次可能需要 3–5 分鐘）…", "Installing CloudCLI via npm into WSL isolated folder (may take 3–5 minutes)…"));
                         UpdateStepProgress(2, -2);
                     }
+                    else if (line.StartsWith("PROGRESS:agent:"))
+                    {
+                        var fields = line.Split(':');
+                        if (fields.Length != 5 || AgentName(fields[2]) == null) continue;
+                        beginPhase(620); // npm gets 600 seconds, then the supervisor records the result.
+                        UpdateStep(2, "active", string.Format(T("正在安装 {0}（{1}/{2}）…", "正在安裝 {0}（{1}/{2}）…", "Installing {0} ({1}/{2})…"), AgentName(fields[2]), fields[3], fields[4]));
+                        UpdateStepProgress(2, -2);
+                    }
+                    else if (line.StartsWith("PROGRESS:agent_failed:"))
+                        Log(line + " (see logs/ai-cli-install.log)");
                     else if (line == "PROGRESS:verifying_cli")
                     {
-                        setInstallingCli(false);
+                        beginPhase(120);
                         setActiveStep(2);
                         UpdateStep(2, "active", T("正在校验 CloudCLI 可执行文件…", "正在驗證 CloudCLI 執行檔…", "Verifying CloudCLI executable…"));
                     }
                     else if (line == "PROGRESS:starting_server")
                     {
-                        setInstallingCli(false);
+                        beginPhase(120);
                         UpdateStep(2, "done", T("CloudCLI 已就绪", "CloudCLI 已就緒", "CloudCLI ready"));
                         setActiveStep(3);
                         UpdateStep(3, "active", T("正在启动 CloudCLI 服务…", "正在啟動 CloudCLI 服務…", "Starting CloudCLI server…"));

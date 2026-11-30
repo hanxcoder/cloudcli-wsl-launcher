@@ -4,7 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
-const [mode, port, hintCli] = process.argv.slice(2);
+const [mode, port, hintCli, ...requestedAgents] = process.argv.slice(2);
 const root = __dirname;
 const home = os.homedir();
 const runtime = path.join(home, ".local", "share", "cloudcli-launcher");
@@ -53,12 +53,17 @@ function findManagerCli() {
     }
 }
 
-async function run(file, args, cwd = home, environment = env) {
+async function run(file, args, cwd = home, environment = env, output = log, timeout = 0) {
     if (stopping) return 1;
     return new Promise((resolve, reject) => {
-        child = spawn(file, args, { cwd, env: environment, detached: true, stdio: ["ignore", log, log] });
+        child = spawn(file, args, { cwd, env: environment, detached: true, stdio: ["ignore", output, output] });
+        const pid = child.pid;
+        const timer = timeout && pid && setTimeout(() => {
+            try { process.kill(-pid, "SIGKILL"); }
+            catch (error) { if (error.code !== "ESRCH") reject(error); }
+        }, timeout);
         child.once("error", reject);
-        child.once("close", code => { child = undefined; resolve(code ?? 1); });
+        child.once("close", code => { clearTimeout(timer); child = undefined; resolve(code ?? 1); });
     });
 }
 
@@ -75,17 +80,18 @@ function agentInstallArgs(key, prefix) {
     return ["install", "--global", "--no-audit", "--no-fund", "--prefix", prefix, packages.get(key) + "@latest"];
 }
 
-async function installAgent(key) {
+async function installAgent(key, output = log) {
     const args = agentInstallArgs(key, agentPrefix);
     const npm = findExecutable("npm");
     if (!npm) return 80;
-    const code = await run(npm, args, home, { ...env, npm_config_cache: path.join(runtime, "cache") });
+    const code = await run(npm, args, home, { ...env, npm_config_cache: path.join(runtime, "cache") }, output, 600000);
     if (code) return code;
     const binary = path.join(agentPrefix, "bin", key);
     if (!isExecutable(binary)) throw new Error("npm completed without installing " + binary);
-    // Emit a pasteable Bash command even when Node came from a version manager.
+    // Keep Linux paths out of the Windows command line and preserve the interactive terminal.
     const quote = value => "'" + value.replaceAll("'", `'"'"'`) + "'";
-    process.stdout.write("PATH=" + quote(path.dirname(process.execPath)) + ':"$PATH" ' + quote(binary));
+    const login = path.join(agentPrefix, "login-" + key);
+    fs.writeFileSync(login, "export PATH=" + quote(path.dirname(process.execPath)) + ':"$PATH"\nexec ' + quote(binary) + '\n');
     return 0;
 }
 
@@ -126,6 +132,26 @@ async function main() {
     report("verifying_cli");
     const version = await run(cli, ["--version"]);
     if (version || stopping) return 1;
+    if (mode === "auto") {
+        for (const [index, key] of requestedAgents.entries()) {
+            if (stopping) return 1;
+            report("agent:" + key + ":" + (index + 1) + ":" + requestedAgents.length);
+            let output;
+            try {
+                output = fs.openSync(path.join(root, "logs", "ai-cli-install.log"), "a");
+                fs.writeSync(output, "\nInstalling " + key + "\n");
+                const code = await installAgent(key, output);
+                if (code) throw new Error(key + " install exited with " + code);
+            } catch (error) {
+                fs.writeSync(log, "AI CLI " + key + ": " + error + "\n");
+                if (output !== undefined) fs.writeSync(output, String(error) + "\n");
+                report("agent_failed:" + key);
+            } finally {
+                if (output !== undefined) fs.closeSync(output);
+            }
+        }
+    }
+    if (stopping) return 1;
     report("starting_server");
     const serviceEnv = { ...env, PATH: path.join(agentPrefix, "bin") + ":" + env.PATH };
     return run(cli, ["start", "--port", port], home, serviceEnv);
@@ -135,7 +161,7 @@ module.exports = { agentInstallArgs };
 if (require.main === module) {
     fs.mkdirSync(path.join(root, "logs"), { recursive: true });
     const installing = mode === "install-agent";
-    log = fs.openSync(path.join(root, "logs", installing ? "ai-cli-install.log" : "server.log"), "w");
+    log = fs.openSync(path.join(root, "logs", installing ? "ai-cli-install.log" : "server.log"), installing ? "a" : "w");
     process.stdin.on("end", stop);
     process.stdin.on("error", stop);
     process.on("SIGTERM", stop);
