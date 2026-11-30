@@ -172,10 +172,20 @@ namespace CloudCLI
                 web.CoreWebView2.Settings.IsStatusBarEnabled = false;
                 web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                    "if(location.protocol==='http:'){var f=function(){var s=document.createElement('style');" +
+                    "if(location.protocol==='http:'){var last=null;var send=function(){if(!document.documentElement)return;" +
+                    "var r=document.documentElement,b=document.body;" +
+                    "var d=r.classList.contains('dark')||r.getAttribute('data-theme')==='dark'||(b&&b.classList.contains('dark'));" +
+                    "if(!d){var el=(b&&getComputedStyle(b).backgroundColor!=='rgba(0, 0, 0, 0)')?b:r;" +
+                    "var m=getComputedStyle(el).backgroundColor.match(/\\d+/g);" +
+                    "if(m&&m.length>=3&&(m[3]===undefined||+m[3]>0))d=(0.299*m[0]+0.587*m[1]+0.114*m[2])<128;}" +
+                    "var n=d?'theme:dark':'theme:light';if(n!==last){last=n;chrome.webview.postMessage(n);}};" +
+                    "var init=function(){var s=document.createElement('style');" +
                     "s.textContent='input::-ms-reveal,input::-ms-clear{display:none!important}';" +
-                    "(document.head||document.documentElement).appendChild(s);};" +
-                    "if(document.head)f();else document.addEventListener('DOMContentLoaded',f,{once:true});}");
+                    "(document.head||document.documentElement).appendChild(s);send();" +
+                    "var o=new MutationObserver(send);" +
+                    "o.observe(document.documentElement,{attributes:true,attributeFilter:['class','data-theme','style']});" +
+                    "if(document.body)o.observe(document.body,{attributes:true,attributeFilter:['class','data-theme','style']});};" +
+                    "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();}");
                 if (exiting) return false;
                 web.CoreWebView2.NewWindowRequested += delegate (object s, CoreWebView2NewWindowRequestedEventArgs e)
                 {
@@ -216,13 +226,29 @@ namespace CloudCLI
             }
         }
 
+        void ApplyTheme(bool dark)
+        {
+            TrayWindowChrome.SetImmersiveDarkMode(Handle, dark);
+            Color bg = dark ? Color.FromArgb(13, 13, 15) : Color.White;
+            BackColor = bg;
+            if (web != null) web.DefaultBackgroundColor = bg;
+        }
+
         async Task HandleWebMessageAsync(CoreWebView2WebMessageReceivedEventArgs ev)
         {
-            if (exiting || connected || !showingInternalPage) return;
+            if (exiting) return;
             string message;
             try { message = ev.TryGetWebMessageAsString(); }
             catch { return; }
             if (string.IsNullOrEmpty(message)) return;
+
+            if (!showingInternalPage && (message == "theme:dark" || message == "theme:light")
+                && ev.Source != null && ev.Source.StartsWith(Url, StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyTheme(message == "theme:dark");
+                return;
+            }
+            if (connected || !showingInternalPage) return;
 
             var pendingUser = wslUserTcs;
             if (pendingUser != null)
@@ -293,6 +319,7 @@ namespace CloudCLI
                 return;
             }
             showingInternalPage = true;
+            ApplyTheme(true);
             showingProgressPage = false;
             status.Visible = false;
             web.Visible = true;
@@ -1235,15 +1262,29 @@ namespace CloudCLI
                 .agent-checks {
                     display: flex;
                     flex-wrap: wrap;
-                    gap: 10px 16px;
+                    gap: 8px 10px;
                 }
                 .agent-checks label {
                     display: inline-flex;
                     align-items: center;
-                    gap: 6px;
+                    gap: 8px;
+                    padding: 7px 14px;
+                    min-height: 34px;
+                    border-radius: 8px;
+                    border: 1px solid var(--border);
+                    background: rgba(255, 255, 255, 0.03);
                     font-size: 13px;
                     color: var(--text);
                     cursor: pointer;
+                    transition: background 0.15s ease, border-color 0.15s ease;
+                }
+                .agent-checks label:hover {
+                    background: var(--surface-hover);
+                    border-color: var(--border-strong);
+                }
+                .agent-checks label:has(input:checked) {
+                    background: var(--accent-soft);
+                    border-color: rgba(96, 165, 250, 0.45);
                 }
                 .agent-checks input {
                     accent-color: var(--accent);
@@ -1592,7 +1633,21 @@ namespace CloudCLI
 
             const int DwmwaWindowCornerPreference = 33;
             const int DwmwaBorderColor = 34;
+            const int DwmwaUseImmersiveDarkMode = 20;
+            const int DwmwaUseImmersiveDarkModeLegacy = 19;
             const int DwmwcpRound = 2;
+
+            public static void SetImmersiveDarkMode(IntPtr handle, bool dark)
+            {
+                if (handle == IntPtr.Zero) return;
+                try
+                {
+                    int val = dark ? 1 : 0;
+                    if (DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode, ref val, sizeof(int)) != 0)
+                        DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkModeLegacy, ref val, sizeof(int));
+                }
+                catch { }
+            }
             const int FirstWindows11Build = 22000;
 
             public const int WsThickFrame = 0x00040000;
@@ -1896,6 +1951,7 @@ namespace CloudCLI
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Color.FromArgb(13, 13, 15);
+            HandleCreated += delegate { TrayWindowChrome.SetImmersiveDarkMode(Handle, true); };
 
             try
             {
@@ -1995,9 +2051,11 @@ namespace CloudCLI
                 agentWindow.Activate();
                 return;
             }
+            Color darkBg = Color.FromArgb(13, 13, 15);
             var dialog = new Form { Text = title, Icon = Icon, Size = new Size(660, 490),
-                StartPosition = FormStartPosition.CenterScreen, BackColor = BackColor, AutoScaleMode = AutoScaleMode.Dpi };
-            var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor,
+                StartPosition = FormStartPosition.CenterScreen, BackColor = darkBg, AutoScaleMode = AutoScaleMode.Dpi };
+            dialog.HandleCreated += delegate { TrayWindowChrome.SetImmersiveDarkMode(dialog.Handle, true); };
+            var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = darkBg,
                 CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = Path.Combine(AppDir, "data", "webview2") } };
             Process install = null;
             bool busy = false;
