@@ -1306,17 +1306,18 @@ namespace CloudCLI
                 .agent-checks input {
                     appearance: none;
                     -webkit-appearance: none;
-                    width: 15px;
-                    height: 15px;
+                    width: 16px;
+                    height: 16px;
                     flex-shrink: 0;
                     border-radius: 4px;
-                    border: 1.5px solid var(--text-muted);
-                    background: rgba(255, 255, 255, 0.02);
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
+                    border: 2px solid var(--text-muted);
+                    background-color: rgba(255, 255, 255, 0.02);
+                    background-origin: border-box;
+                    background-position: center;
+                    background-repeat: no-repeat;
+                    background-size: 12px 12px;
                     cursor: pointer;
-                    transition: background 0.15s ease, border-color 0.15s ease;
+                    transition: background-color 0.15s ease, border-color 0.15s ease;
                 }
                 .agent-checks label:hover input:not(:checked) {
                     border-color: var(--text-secondary);
@@ -1325,20 +1326,9 @@ namespace CloudCLI
                     outline: none;
                 }
                 .agent-checks input:checked {
-                    background: var(--accent);
+                    background-color: var(--accent);
                     border-color: var(--accent);
-                }
-                .agent-checks input::after {
-                    content: '';
-                    width: 8px;
-                    height: 4.5px;
-                    border-left: 1.8px solid #fff;
-                    border-bottom: 1.8px solid #fff;
-                    transform: translateY(-0.8px) rotate(-45deg) scale(0);
-                    transition: transform 0.12s ease;
-                }
-                .agent-checks input:checked::after {
-                    transform: translateY(-0.8px) rotate(-45deg) scale(1);
+                    background-image: url(""data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3L4.9 8.6L9.5 3.4' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"");
                 }
                 .field-row {
                     display: flex;
