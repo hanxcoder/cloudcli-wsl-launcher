@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1 · 2026-12-04
+
+- Fixed a 120-second startup timeout on WSL2 with mirrored networking. Windows could try IPv6 first for `localhost` even when the running CloudCLI server listened only on IPv4. The launcher now checks `127.0.0.1` first and falls back to `::1` when needed.
+- WebView2 opens the address that returned a recognizable CloudCLI page. When reusing an external service, health checks continue on that same address. The launcher records the destination in `logs/launcher.log`.
+- After upgrading, WebView2 may ask you to sign in again because the numeric loopback address has a different browser origin from `localhost`.
+
 ## 2.2.0 · 2026-12-01
 
 Feature and polish release adding in-app AI coding CLI management, out-of-the-box Codex CLI login support, adaptive window theming, and cleaner Windows install/uninstall process handling.

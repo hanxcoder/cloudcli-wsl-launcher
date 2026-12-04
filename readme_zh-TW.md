@@ -1,4 +1,4 @@
-# CloudCLI Desktop Launcher for WSL 2.2.0
+# CloudCLI Desktop Launcher for WSL 2.2.1
 
 [English](README.md) · [简体中文](readme_zh-CN.md) · [繁體中文](readme_zh-TW.md)
 
@@ -18,7 +18,7 @@
    ```
 
    在 Windows 瀏覽器開啟 `http://localhost:3001/` 確認畫面能正常載入後，回到 WSL 終端機按 `Ctrl+C` 停止測試服務，再啟動桌面程式。
-3. 在 Windows 安裝 Microsoft Edge WebView2 Runtime，接著下載並執行 [CloudCLI-Setup-2.2.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.0/CloudCLI-Setup-2.2.0.exe)。安裝完成頁面可勾選「執行 CloudCLI」立即開啟（預設不勾選）。
+3. 在 Windows 安裝 Microsoft Edge WebView2 Runtime，接著下載並執行 [CloudCLI-Setup-2.2.1.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.1/CloudCLI-Setup-2.2.1.exe)。安裝完成頁面可勾選「執行 CloudCLI」立即開啟（預設不勾選）。
 4. 開啟 CloudCLI 後選擇設定模式：
    - **自動設定並啟動**：提供即時進度條，會在背景安裝尚未就緒的 WSL、於視窗內引導建立 Linux 使用者帳號，並將獨立版 Node.js 22 LTS 與 CloudCLI 安裝到 WSL 原生 ext4 目錄（預設連接埠 3001）；也可順便勾選安裝 **Claude Code**、**Cursor CLI** 或 **OpenCode**。
    - **自訂設定或使用現有部署**：可指定本機連接埠；若環境中裝有多個開發用發行版，可自行挑選目標發行版（Docker／Rancher／Podman 等容器發行版會自動排除），並從 `PATH` 與常見版本管理員（`nvm`、`fnm`、`volta`、`asdf`、`mise`、`nodenv`、`pnpm`、`proto`、`n`、Linuxbrew、Nix 及登入 shell 備援）偵測 Node.js 22+。若服務由你自己管理，取消勾選「服務未執行時自動啟動」即可。連線成功後系統會記住你的設定。

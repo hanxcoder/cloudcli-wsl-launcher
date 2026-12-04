@@ -1,4 +1,4 @@
-# CloudCLI Desktop Launcher for WSL 2.2.0
+# CloudCLI Desktop Launcher for WSL 2.2.1
 
 [English](README.md) · [简体中文](readme_zh-CN.md) · [繁體中文](readme_zh-TW.md)
 
@@ -18,7 +18,7 @@ Run CloudCLI in WSL inside a native Windows desktop window. This WinForms launch
    ```
 
    Visit `http://localhost:3001/` in a Windows browser to confirm it loads, then press `Ctrl+C` in WSL to stop the test server before starting the launcher.
-3. Install the Microsoft Edge WebView2 Runtime on Windows, then download and run [CloudCLI-Setup-2.2.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.0/CloudCLI-Setup-2.2.0.exe). On the finish page, check **Run CloudCLI** if you want to launch it right away (unchecked by default).
+3. Install the Microsoft Edge WebView2 Runtime on Windows, then download and run [CloudCLI-Setup-2.2.1.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.1/CloudCLI-Setup-2.2.1.exe). On the finish page, check **Run CloudCLI** if you want to launch it right away (unchecked by default).
 4. Open CloudCLI and pick a setup mode:
    - **Set it up for me**: Installs WSL silently if missing, guides first-time Linux user creation inside the app, sets up an isolated Node.js 22 LTS and CloudCLI runtime on native WSL ext4 with live progress bars (port `3001`), and lets you optionally install **Claude Code**, **Cursor CLI**, or **OpenCode**.
    - **Customize or use an existing setup**: Lets you set a custom local port, choose a WSL distribution when multiple developer distros are installed (container distros from Docker, Rancher, or Podman are filtered out automatically), and detect Node.js 22+ across `PATH` and common version managers (`nvm`, `fnm`, `volta`, `asdf`, `mise`, `nodenv`, `pnpm`, `proto`, `n`, Linuxbrew, Nix, plus a login shell fallback). Uncheck the auto-start option if you run the server yourself. Settings are saved after a successful connection.
@@ -67,7 +67,7 @@ From the project root in WSL, run Bash with a .NET SDK and NSIS on `PATH`. The s
 )
 ```
 
-The installer is written to `dist/CloudCLI-Setup-2.2.0.exe`.
+The installer is written to `dist/CloudCLI-Setup-2.2.1.exe`.
 
 ## License
 
