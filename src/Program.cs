@@ -80,7 +80,8 @@ namespace CloudCLI
             return en;
         }
         int Port = 3001;
-        string Url { get { return "http://localhost:" + Port.ToString(CultureInfo.InvariantCulture); } }
+        IPAddress serverAddress = IPAddress.Loopback;
+        string Url { get { return LoopbackUrl(serverAddress); } }
         string setupMode;
         string setupDistro;
         string SetupFile { get { return Path.Combine(AppDir, "data", "setup.txt"); } }
@@ -2265,7 +2266,7 @@ namespace CloudCLI
             }
             else
             {
-                PortState state = await Task.Run(delegate { return Probe(); });
+                PortState state = await Task.Run(delegate { return Probe(serverAddress); });
                 if (exiting) return;
 
                 failedChecks = state == PortState.CloudCli ? 0 : failedChecks + 1;
@@ -3051,7 +3052,7 @@ namespace CloudCLI
             showingInternalPage = false;
             showingProgressPage = false;
             web.CoreWebView2.Navigate(Url);
-            Log("navigated");
+            Log("navigated to " + Url);
             status.Visible = false;
         }
 
@@ -3445,14 +3446,40 @@ namespace CloudCLI
             catch (Exception e) { Log("WSL probe error after " + timer.ElapsedMilliseconds + " ms: " + args + " - " + e.Message); return ""; }
         }
 
+        string LoopbackUrl(IPAddress address)
+        {
+            string host = address.AddressFamily == AddressFamily.InterNetworkV6 ? "[::1]" : "127.0.0.1";
+            return "http://" + host + (Port == 80 ? "" : ":" + Port.ToString(CultureInfo.InvariantCulture)) + "/";
+        }
+
         PortState Probe()
         {
-            using (var client = new TcpClient())
+            var ipv4 = Probe(IPAddress.Loopback);
+            if (ipv4 == PortState.CloudCli || !Socket.OSSupportsIPv6)
+            {
+                serverAddress = IPAddress.Loopback;
+                return ipv4;
+            }
+
+            var ipv6 = Probe(IPAddress.IPv6Loopback);
+            if (ipv6 == PortState.CloudCli)
+            {
+                serverAddress = IPAddress.IPv6Loopback;
+                return ipv6;
+            }
+
+            // Managed servers bind IPv4. An unresponsive IPv6 loopback must not block startup.
+            return ipv6 == PortState.Occupied ? ipv6 : ipv4;
+        }
+
+        PortState Probe(IPAddress address)
+        {
+            using (var client = new TcpClient(address.AddressFamily))
             {
                 try
                 {
-                    var connection = client.ConnectAsync("localhost", Port);
-                    if (!connection.Wait(5000)) return PortState.Unreachable;
+                    var connection = client.ConnectAsync(address, Port);
+                    if (!connection.Wait(address.Equals(IPAddress.IPv6Loopback) ? 1000 : 5000)) return PortState.Unreachable;
                 }
                 catch (AggregateException e)
                 {
@@ -3464,7 +3491,7 @@ namespace CloudCLI
 
             try
             {
-                var request = (HttpWebRequest)WebRequest.Create(Url + "/");
+                var request = (HttpWebRequest)WebRequest.Create(LoopbackUrl(address));
                 request.Timeout = 2000;
                 request.ReadWriteTimeout = 2000;
                 request.AllowAutoRedirect = false;
