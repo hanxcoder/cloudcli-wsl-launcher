@@ -1,10 +1,55 @@
-# CloudCLI Desktop Launcher for WSL 2.2.1
+<p align="center">
+  <img src="assets/readme/logo.png" alt="CloudCLI Desktop Launcher 圖示" width="88" height="88">
+</p>
 
-[English](README.md) · [简体中文](readme_zh-CN.md) · [繁體中文](readme_zh-TW.md)
+<h1 align="center">CloudCLI Desktop Launcher for WSL 2.2.1</h1>
 
-這個啟動器會在 WSL 中啟動上游 CloudCLI 服務，並透過 WinForms 與 WebView2 在 Windows 桌面視窗中顯示原有的網頁介面。安裝檔內含啟動器與 WebView2 執行階段元件，CloudCLI 服務與介面功能由上游專案提供。
+<p align="center">
+  <strong>在原生 Windows 桌面視窗中執行 WSL 裡的 CloudCLI</strong>
+</p>
 
-[更新紀錄](CHANGELOG.md)
+<p align="center">
+  透過 WinForms 與 WebView2 呈現 CloudCLI 網頁介面，託管 WSL 服務生命週期，提供一鍵環境設定、系統列選單與內建 AI CLI 工具安裝
+</p>
+
+<p align="center">
+  <a href="https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/tag/v2.2.1"><img src="https://img.shields.io/badge/Release-v2.2.1-3B82F6?style=flat-square" alt="Release v2.2.1"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20%2B%20WSL2-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 + WSL2">
+  <img src="https://img.shields.io/badge/WebView2-WinForms-6366F1?style=flat-square" alt="WebView2 WinForms">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-22C55E?style=flat-square" alt="License GPL-3.0-only"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="readme_zh-CN.md">简体中文</a> · <a href="readme_zh-TW.md">繁體中文</a>
+</p>
+
+<p align="center"> ·
+  <a href="#介面預覽">介面預覽</a> ·
+  <a href="#部署步驟">部署步驟</a> ·
+  <a href="#安裝-ai-程式開發-cli">安裝 AI 程式開發 CLI</a> ·
+  <a href="#服務與資料">服務與資料</a> ·
+  <a href="#從原始碼建置">從原始碼建置</a> ·
+  <a href="CHANGELOG.md">更新紀錄</a> ·
+</p>
+
+<p align="center"><em>原生 Windows 桌面視窗中的 CloudCLI 工作區</em></p>
+<p align="center">
+  <img src="assets/readme/zh-TW/workspace.png" alt="原生 Windows 桌面視窗中的 CloudCLI 工作區" width="900">
+</p>
+
+## 介面預覽
+
+<p align="center">
+  <img src="assets/readme/zh-TW/setup.png" alt="初次啟動設定模式選擇" width="49%">
+  <img src="assets/readme/zh-TW/progress.png" alt="4 步驟環境部署即時進度" width="49%">
+</p>
+<p align="center"><em>初次啟動設定模式選擇 &amp; 4 步驟 WSL / Node.js / CloudCLI 即時部署進度</em></p>
+
+<p align="center">
+  <img src="assets/readme/zh-TW/wsl-user.png" alt="應用程式內建立 WSL Linux 使用者" width="49%">
+  <img src="assets/readme/zh-TW/ai-cli-installer.png" alt="系統列內建 AI 程式開發工具安裝視窗" width="49%">
+</p>
+<p align="center"><em>應用程式內建立 Linux 使用者 &amp; 系統列內建 AI 程式開發工具安裝視窗</em></p>
 
 ## 部署步驟
 

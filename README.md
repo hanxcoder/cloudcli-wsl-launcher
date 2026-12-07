@@ -1,10 +1,55 @@
-# CloudCLI Desktop Launcher for WSL 2.2.1
+<p align="center">
+  <img src="assets/readme/logo.png" alt="CloudCLI Desktop Launcher logo" width="88" height="88">
+</p>
 
-[English](README.md) · [简体中文](readme_zh-CN.md) · [繁體中文](readme_zh-TW.md)
+<h1 align="center">CloudCLI Desktop Launcher for WSL 2.2.1</h1>
 
-Run CloudCLI in WSL inside a native Windows desktop window. This WinForms launcher hosts the CloudCLI web UI in WebView2 and manages the WSL service lifecycle.
+<p align="center">
+  <strong>Run CloudCLI in WSL inside a native Windows desktop window</strong>
+</p>
 
-[Release notes](CHANGELOG.md)
+<p align="center">
+  Hosts the CloudCLI web UI in WebView2 and manages the WSL service lifecycle with one-click setup, tray controls, and in-app AI CLI installation
+</p>
+
+<p align="center">
+  <a href="https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/tag/v2.2.1"><img src="https://img.shields.io/badge/Release-v2.2.1-3B82F6?style=flat-square" alt="Release v2.2.1"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20%2B%20WSL2-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 + WSL2">
+  <img src="https://img.shields.io/badge/WebView2-WinForms-6366F1?style=flat-square" alt="WebView2 WinForms">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-22C55E?style=flat-square" alt="License GPL-3.0-only"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="readme_zh-CN.md">简体中文</a> · <a href="readme_zh-TW.md">繁體中文</a>
+</p>
+
+<p align="center"> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#deployment">Deployment</a> ·
+  <a href="#install-ai-coding-clis">Install AI coding CLIs</a> ·
+  <a href="#service-and-data">Service and data</a> ·
+  <a href="#build">Build</a> ·
+  <a href="CHANGELOG.md">Release notes</a> ·
+</p>
+
+<p align="center"><em>Desktop workspace in a native Windows window</em></p>
+<p align="center">
+  <img src="assets/readme/en/workspace.png" alt="CloudCLI workspace inside the native Windows desktop window" width="900">
+</p>
+
+## Screenshots
+
+<p align="center">
+  <img src="assets/readme/en/setup.png" alt="First-run setup mode selection" width="49%">
+  <img src="assets/readme/en/progress.png" alt="Live 4-step environment deployment progress" width="49%">
+</p>
+<p align="center"><em>First-run setup options &amp; live 4-step WSL / Node.js / CloudCLI deployment progress</em></p>
+
+<p align="center">
+  <img src="assets/readme/en/wsl-user.png" alt="In-app Linux user creation" width="49%">
+  <img src="assets/readme/en/ai-cli-installer.png" alt="System-tray AI coding CLI installer" width="49%">
+</p>
+<p align="center"><em>In-app Linux user creation &amp; system-tray AI coding CLI installer</em></p>
 
 ## Deployment
 
