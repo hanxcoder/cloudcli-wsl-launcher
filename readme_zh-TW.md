@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="readme_zh-CN.md">简体中文</a> · <a href="readme_zh-TW.md">繁體中文</a>
+  <a href="README.md">简体中文</a> · <a href="readme_zh-TW.md">繁體中文</a> · <a href="readme_en.md">English</a>
 </p>
 
 <p align="center"> ·
@@ -92,7 +92,7 @@ CloudCLI 本身是操作工作區，背後實際協作的 AI 代理工具（**Cl
 
 ## 從原始碼建置
 
-在 WSL 的 Bash 環境使用 .NET SDK 與 NSIS 編譯封裝。所需工具、完整指令與輸出路徑請見[英文 README 的建置說明](README.md#build)。
+在 WSL 的 Bash 環境使用 .NET SDK 與 NSIS 編譯封裝。所需工具、完整指令與輸出路徑請見[英文 README 的建置說明](readme_en.md#build)。
 
 ## 授權條款
 
