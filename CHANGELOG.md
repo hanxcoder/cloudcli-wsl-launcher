@@ -2,10 +2,10 @@
 
 ## 2.3.0 · 2026-12-08
 
-- **Direct launch cache & faster WSL discovery**: Added `data/launch-cache.txt` and `direct` mode in `src/launcher-service.cjs` to skip redundant Node.js/CLI discovery and `--version` checks on routine restarts (automatically falling back to full discovery if the cached path breaks). Moved Linux Node.js 22+ discovery into a standalone LF-enforced `src/find-node.sh` script.
-- **Redesigned system tray menu**: Switched to a minimalist Windows 11 floating menu with a live read-only port status header, a full-width hairline divider, iconless left-aligned typography with a right chevron on **Install AI coding CLIs**, full-bleed row hover states, automatic taskbar light/dark adaptation (`SystemUsesLightTheme`), unified DPI layout sizing, and full Windows High Contrast system colors.
-- **Safer port probing & installer polish**: Kept TCP connect timeouts as `Unreachable` with a 2.5s confirmation re-check in `auto`/`existing` modes instead of treating slow services as available. Quoted `UninstallString`, cleaned up legacy multilingual uninstall shortcuts, packaged/uninstalled `find-node.sh`, and removed the `Ctrl+I` DevTools shortcut.
-- **Codebase & documentation**: Split `MainForm` into focused `src/MainForm.*.cs` partial classes, localized `README.md` (Simplified Chinese default) with trilingual UI screenshots, and expanded offline regression tests in `tests/agent-install.cjs`.
+- Cache the WSL distribution, Node.js, and CloudCLI paths in `data/launch-cache.txt` so routine restarts launch directly without re-scanning WSL, falling back to full discovery if the cache goes stale.
+- Redesigned the tray menu with a port status header, cleaner spacing without left icons, taskbar light/dark theme support, and Windows High Contrast colors.
+- Port probe timeouts no longer count as an available port; the launcher re-checks with a 2.5-second timeout before starting a new server.
+- Quoted `UninstallString`, cleaned up old multilingual uninstall shortcuts, removed the `Ctrl+I` DevTools shortcut, and split `MainForm` into smaller source files.
 
 ## 2.2.1 · 2026-12-04
 
