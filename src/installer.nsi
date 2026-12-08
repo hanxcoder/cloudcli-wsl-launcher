@@ -72,6 +72,7 @@ Section "CloudCLI" SecMain
   !insertmacro StopCloudCli
   SetOutPath "$INSTDIR"
   File "launcher-service.cjs"
+  File "find-node.sh"
   File "CloudCLI.exe"
   File "icon.ico"
   File "Microsoft.Web.WebView2.Core.dll"
@@ -86,6 +87,9 @@ Section "CloudCLI" SecMain
   CreateDirectory "$SMPROGRAMS\CloudCLI"
   CreateShortcut "$SMPROGRAMS\CloudCLI\CloudCLI.lnk" "$INSTDIR\CloudCLI.exe" "" "$INSTDIR\icon.ico" 0
   Delete "$SMPROGRAMS\CloudCLI\$${UNINST_LNK}.lnk"
+  Delete "$SMPROGRAMS\CloudCLI\Uninstall CloudCLI.lnk"
+  Delete "$SMPROGRAMS\CloudCLI\卸载 CloudCLI.lnk"
+  Delete "$SMPROGRAMS\CloudCLI\解除安裝 CloudCLI.lnk"
   CreateShortcut "$SMPROGRAMS\CloudCLI\$(UNINST_LNK).lnk" "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKCU "Software\CloudCLI" "InstallDir" "$INSTDIR"
@@ -93,7 +97,7 @@ Section "CloudCLI" SecMain
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudCLI" "DisplayIcon" "$INSTDIR\icon.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudCLI" "DisplayVersion" "2.2.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudCLI" "Publisher" "local"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudCLI" "UninstallString" "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CloudCLI" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 
 Section "Uninstall"
@@ -124,6 +128,7 @@ Section "Uninstall"
   Delete "$INSTDIR\WebView2-LICENSE.txt"
   Delete "$INSTDIR\WebView2-NOTICE.txt"
   Delete "$INSTDIR\launcher-service.cjs"
+  Delete "$INSTDIR\find-node.sh"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\Microsoft.Web.WebView2.Core.dll"
   Delete "$INSTDIR\Microsoft.Web.WebView2.WinForms.dll"

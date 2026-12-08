@@ -68,7 +68,7 @@
    - **帮我配置并启动**：全程带实时进度条。缺失 WSL 时后台静默安装，在窗口内引导创建 Linux 用户，并把独立版 Node.js 22 LTS 与 CloudCLI 装到 WSL 原生 ext4 目录（默认端口 3001）；同时可按需勾装 **Claude Code**、**Cursor CLI** 或 **OpenCode**。
    - **自定义或使用已有部署**：可自定本机端口；若机器上有多个开发用发行版，可手动指定目标发行版（自动过滤 Docker / Rancher / Podman 等容器发行版），并从 `PATH` 与常见版本管理器（`nvm`、`fnm`、`volta`、`asdf`、`mise`、`nodenv`、`pnpm`、`proto`、`n`、Linuxbrew、Nix 及登录 shell 兜底）检索 Node.js 22+。如果你自己管理服务进程，取消勾选“服务未运行时自动启动”即可。连接成功后会自动保存配置。
 
-界面语言默认跟随 Windows 系统，也可在启动前通过环境变量 `CLOUDCLI_LANG` 指定为 `zh-CN`、`zh-TW` 或 `en`。窗口内按 `F5` 可刷新页面，按 `Ctrl+I` 可打开开发者工具，外部链接会自动交由 Windows 默认浏览器打开。
+界面语言默认跟随 Windows 系统，也可在启动前通过环境变量 `CLOUDCLI_LANG` 指定为 `zh-CN`、`zh-TW` 或 `en`。窗口内按 `F5` 可刷新页面，外部链接会自动交由 Windows 默认浏览器打开。
 需要静默覆盖更新时，带 `/UPDATE` 参数运行安装包即可；程序会读取已登记的安装路径，未检测到现有安装时以退出码 2 中止。
 
 ## 安装 AI 编程 CLI

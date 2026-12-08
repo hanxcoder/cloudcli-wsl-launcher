@@ -68,7 +68,7 @@
    - **Set it up for me**: Installs WSL silently if missing, guides first-time Linux user creation inside the app, sets up an isolated Node.js 22 LTS and CloudCLI runtime on native WSL ext4 with live progress bars (port `3001`), and lets you optionally install **Claude Code**, **Cursor CLI**, or **OpenCode**.
    - **Customize or use an existing setup**: Lets you set a custom local port, choose a WSL distribution when multiple developer distros are installed (container distros from Docker, Rancher, or Podman are filtered out automatically), and detect Node.js 22+ across `PATH` and common version managers (`nvm`, `fnm`, `volta`, `asdf`, `mise`, `nodenv`, `pnpm`, `proto`, `n`, Linuxbrew, Nix, plus a login shell fallback). Uncheck the auto-start option if you run the server yourself. Settings are saved after a successful connection.
 
-Press `F5` to reload or `Ctrl+I` to open developer tools; external links open in your default Windows browser. The UI follows your Windows display language and can be overridden with `CLOUDCLI_LANG=en|zh-CN|zh-TW`.
+Press `F5` to reload; external links open in your default Windows browser. The UI follows your Windows display language and can be overridden with `CLOUDCLI_LANG=en|zh-CN|zh-TW`.
 To update an existing installation silently, run the installer with `/UPDATE` (reads the registered install folder and exits with code `2` if not found).
 
 ## Install AI coding CLIs
@@ -105,8 +105,8 @@ From the project root in WSL, run Bash with a .NET SDK and NSIS on `PATH`. The s
   dotnet "$csc" -nologo -nostdlib -target:winexe -platform:x64 \
     -out:dist/CloudCLI.exe -win32icon:src/icon.ico -win32manifest:src/app.manifest \
     -r:"$fw"/{mscorlib,System,System.Core,System.Windows.Forms,System.Drawing}.dll \
-    -r:lib/Microsoft.Web.WebView2.{Core,WinForms}.dll src/Program.cs
-  cp lib/*.dll LICENSE WebView2-*.txt src/icon.ico src/installer.nsi src/launcher-service.cjs dist/
+    -r:lib/Microsoft.Web.WebView2.{Core,WinForms}.dll src/*.cs
+  cp lib/*.dll LICENSE WebView2-*.txt src/icon.ico src/installer.nsi src/launcher-service.cjs src/find-node.sh dist/
   cd dist
   makensis -WX -V2 installer.nsi
 )

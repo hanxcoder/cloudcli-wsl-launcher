@@ -68,7 +68,7 @@
    - **自動設定並啟動**：提供即時進度條，會在背景安裝尚未就緒的 WSL、於視窗內引導建立 Linux 使用者帳號，並將獨立版 Node.js 22 LTS 與 CloudCLI 安裝到 WSL 原生 ext4 目錄（預設連接埠 3001）；也可順便勾選安裝 **Claude Code**、**Cursor CLI** 或 **OpenCode**。
    - **自訂設定或使用現有部署**：可指定本機連接埠；若環境中裝有多個開發用發行版，可自行挑選目標發行版（Docker／Rancher／Podman 等容器發行版會自動排除），並從 `PATH` 與常見版本管理員（`nvm`、`fnm`、`volta`、`asdf`、`mise`、`nodenv`、`pnpm`、`proto`、`n`、Linuxbrew、Nix 及登入 shell 備援）偵測 Node.js 22+。若服務由你自己管理，取消勾選「服務未執行時自動啟動」即可。連線成功後系統會記住你的設定。
 
-介面語言預設跟隨 Windows 顯示語言，也可在啟動前設定環境變數 `CLOUDCLI_LANG` 為 `zh-TW`、`zh-CN` 或 `en`。在視窗中按 `F5` 可重新整理，按 `Ctrl+I` 可開啟開發人員工具；需要開新視窗的連結會交由 Windows 預設瀏覽器開啟。
+介面語言預設跟隨 Windows 顯示語言，也可在啟動前設定環境變數 `CLOUDCLI_LANG` 為 `zh-TW`、`zh-CN` 或 `en`。在視窗中按 `F5` 可重新整理；需要開新視窗的連結會交由 Windows 預設瀏覽器開啟。
 若要於背景自動更新現有安裝，請加上 `/UPDATE` 參數執行安裝程式；它會讀取已登錄的安裝目錄，找不到既有安裝時則以結束代碼 2 中止。
 
 ## 安裝 AI 程式開發 CLI

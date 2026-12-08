@@ -5,13 +5,15 @@ const path = require("node:path");
 const { createRequire } = require("node:module");
 const { spawn } = require("node:child_process");
 
-const [mode, port, hintCli, ...requestedAgents] = process.argv.slice(2);
+const [mode, modeArg, hintCli, ...requestedAgents] = process.argv.slice(2);
+const port = mode === "install-agent" ? undefined : modeArg;
+const agentKey = mode === "install-agent" ? modeArg : undefined;
 const root = __dirname;
 const home = os.homedir();
 const runtime = path.join(home, ".local", "share", "cloudcli-launcher");
 const legacyRuntime = path.join(root, "data", "runtime", process.env.WSL_DISTRO_NAME || "default");
 const agentPrefix = path.join(runtime, "agents");
-const env = { ...process.env, PATH: path.dirname(process.execPath) + ":" + process.env.PATH };
+const env = { ...process.env, PATH: path.dirname(process.execPath) + (process.env.PATH ? ":" + process.env.PATH : "") };
 const localBin = path.join(home, ".local", "bin");
 let log;
 let child;
@@ -101,7 +103,7 @@ function exposeLocalCommand(key, target) {
     fs.mkdirSync(localBin, { recursive: true });
     const wrapper = path.join(localBin, key);
     const temp = path.join(localBin, `.${key}.tmp.${process.pid}`);
-    const script = "#!/bin/sh\nPATH=\"$PATH\":" + shellQuote(path.dirname(process.execPath)) + "\nexport PATH\nexec " + shellQuote(target) + ' "$@"\n';
+    const script = "#!/bin/sh\nPATH=" + shellQuote(path.dirname(process.execPath)) + ":\"$PATH\"" + "\nexport PATH\nexec " + shellQuote(target) + ' "$@"\n';
     fs.writeFileSync(temp, script, { mode: 0o755 });
     try { fs.renameSync(temp, wrapper); }
     finally { fs.rmSync(temp, { force: true }); }
@@ -160,19 +162,28 @@ function servicePath(cli) {
 }
 
 async function main() {
-    if (!["auto", "existing"].includes(mode) || !/^\d+$/.test(port) || +port < 1 || +port > 65535) return 1;
+    if (!["auto", "existing", "direct"].includes(mode) || !/^\d+$/.test(port) || +port < 1 || +port > 65535) return 1;
+    if (mode === "direct") {
+        if (requestedAgents.length || (hintCli && !path.isAbsolute(hintCli))) return 1;
+        // Older caches omitted the path for launcher-managed installations.
+        const cli = hintCli || path.join(runtime, "package", "bin", "cloudcli");
+        env.PATH += ":" + path.dirname(cli);
+        report("starting_server");
+        return run(cli, ["start", "--port", port], home, { ...env, PATH: servicePath(cli) });
+    }
     report("checking_cli");
     const managed = path.join(runtime, "package", "bin", "cloudcli");
     const legacyManaged = path.join(legacyRuntime, "package", "bin", "cloudcli");
     let cli = findExecutable("cloudcli");
     if (!cli && hintCli && path.isAbsolute(hintCli) && isExecutable(hintCli)) cli = hintCli;
     if (!cli) cli = findManagerCli();
-    if (!cli && fs.existsSync(managed)) cli = managed;
-    if (!cli && fs.existsSync(legacyManaged)) cli = legacyManaged;
+    if (!cli && isExecutable(managed)) cli = managed;
+    if (!cli && isExecutable(legacyManaged)) cli = legacyManaged;
     if (cli) {
         const cliDir = path.dirname(cli);
         if (!env.PATH.split(":").includes(cliDir)) env.PATH = env.PATH + ":" + cliDir;
     }
+    let installedNow = false;
     if (!cli) {
         if (mode !== "auto") return 77;
         const npm = findExecutable("npm");
@@ -192,10 +203,13 @@ async function main() {
             fs.rmSync(stage, { recursive: true, force: true });
         }
         cli = managed;
+        installedNow = true;
     }
-    report("verifying_cli");
-    const version = await run(cli, ["--version"]);
-    if (version || stopping) return 1;
+    if (installedNow || requestedAgents.length > 0) {
+        report("verifying_cli");
+        const version = await run(cli, ["--version"]);
+        if (version || stopping) return 1;
+    }
     if (mode === "auto") {
         for (const [index, key] of requestedAgents.entries()) {
             if (stopping) return 1;
@@ -216,6 +230,7 @@ async function main() {
         }
     }
     if (stopping) return 1;
+    report("cli_path:" + cli);
     report("starting_server");
     const serviceEnv = { ...env, PATH: servicePath(cli) };
     return run(cli, ["start", "--port", port], home, serviceEnv);
@@ -230,8 +245,8 @@ if (require.main === module) {
     process.stdin.on("error", stop);
     process.on("SIGTERM", stop);
     process.stdin.resume();
-    (installing ? installAgent(port) : main()).then(code => {
-        if (installing && code) fs.writeSync(log, port + " install exited with " + code + "\n");
+    (installing ? installAgent(agentKey) : main()).then(code => {
+        if (installing && code) fs.writeSync(log, agentKey + " install exited with " + code + "\n");
         process.exitCode = code;
     }).catch(error => {
         fs.writeSync(log, String(error) + "\n");
