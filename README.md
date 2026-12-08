@@ -2,7 +2,7 @@
   <img src="assets/readme/logo.png" alt="CloudCLI Desktop Launcher 图标" width="88" height="88">
 </p>
 
-<h1 align="center">CloudCLI Desktop Launcher for WSL 2.2.1</h1>
+<h1 align="center">CloudCLI Desktop Launcher for WSL 2.3.0</h1>
 
 <p align="center">
   <strong>在原生 Windows 桌面窗口中运行 WSL 里的 CloudCLI</strong>
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/tag/v2.2.1"><img src="https://img.shields.io/badge/Release-v2.2.1-3B82F6?style=flat-square" alt="Release v2.2.1"></a>
+  <a href="https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/tag/v2.3.0"><img src="https://img.shields.io/badge/Release-v2.3.0-3B82F6?style=flat-square" alt="Release v2.3.0"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20%2B%20WSL2-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 + WSL2">
   <img src="https://img.shields.io/badge/WebView2-WinForms-6366F1?style=flat-square" alt="WebView2 WinForms">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-22C55E?style=flat-square" alt="License GPL-3.0-only"></a>
@@ -63,7 +63,7 @@
    ```
 
    在浏览器打开 `http://localhost:3001/` 确认页面正常加载后，回到 WSL 终端按 `Ctrl+C` 停掉测试服务，避免占用端口。
-3. 在 Windows 上安装 Microsoft Edge WebView2 Runtime，然后下载并运行 [CloudCLI-Setup-2.2.1.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.1/CloudCLI-Setup-2.2.1.exe)。安装结束页可勾选“运行 CloudCLI”（默认不勾选）。
+3. 在 Windows 上安装 Microsoft Edge WebView2 Runtime，然后下载并运行 [CloudCLI-Setup-2.3.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.3.0/CloudCLI-Setup-2.3.0.exe)。安装结束页可勾选“运行 CloudCLI”（默认不勾选）。
 4. 启动 CloudCLI 后选择一种配置方式：
    - **帮我配置并启动**：全程带实时进度条。缺失 WSL 时后台静默安装，在窗口内引导创建 Linux 用户，并把独立版 Node.js 22 LTS 与 CloudCLI 装到 WSL 原生 ext4 目录（默认端口 3001）；同时可按需勾装 **Claude Code**、**Cursor CLI** 或 **OpenCode**。
    - **自定义或使用已有部署**：可自定本机端口；若机器上有多个开发用发行版，可手动指定目标发行版（自动过滤 Docker / Rancher / Podman 等容器发行版），并从 `PATH` 与常见版本管理器（`nvm`、`fnm`、`volta`、`asdf`、`mise`、`nodenv`、`pnpm`、`proto`、`n`、Linuxbrew、Nix 及登录 shell 兜底）检索 Node.js 22+。如果你自己管理服务进程，取消勾选“服务未运行时自动启动”即可。连接成功后会自动保存配置。

@@ -2,7 +2,7 @@
   <img src="assets/readme/logo.png" alt="CloudCLI Desktop Launcher logo" width="88" height="88">
 </p>
 
-<h1 align="center">CloudCLI Desktop Launcher for WSL 2.2.1</h1>
+<h1 align="center">CloudCLI Desktop Launcher for WSL 2.3.0</h1>
 
 <p align="center">
   <strong>Run CloudCLI in WSL inside a native Windows desktop window</strong>
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/tag/v2.2.1"><img src="https://img.shields.io/badge/Release-v2.2.1-3B82F6?style=flat-square" alt="Release v2.2.1"></a>
+  <a href="https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/tag/v2.3.0"><img src="https://img.shields.io/badge/Release-v2.3.0-3B82F6?style=flat-square" alt="Release v2.3.0"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20%2B%20WSL2-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11 + WSL2">
   <img src="https://img.shields.io/badge/WebView2-WinForms-6366F1?style=flat-square" alt="WebView2 WinForms">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-22C55E?style=flat-square" alt="License GPL-3.0-only"></a>
@@ -63,7 +63,7 @@
    ```
 
    Visit `http://localhost:3001/` in a Windows browser to confirm it loads, then press `Ctrl+C` in WSL to stop the test server before starting the launcher.
-3. Install the Microsoft Edge WebView2 Runtime on Windows, then download and run [CloudCLI-Setup-2.2.1.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.2.1/CloudCLI-Setup-2.2.1.exe). On the finish page, check **Run CloudCLI** if you want to launch it right away (unchecked by default).
+3. Install the Microsoft Edge WebView2 Runtime on Windows, then download and run [CloudCLI-Setup-2.3.0.exe](https://github.com/hanxcoder/cloudcli-wsl-launcher/releases/download/v2.3.0/CloudCLI-Setup-2.3.0.exe). On the finish page, check **Run CloudCLI** if you want to launch it right away (unchecked by default).
 4. Open CloudCLI and pick a setup mode:
    - **Set it up for me**: Installs WSL silently if missing, guides first-time Linux user creation inside the app, sets up an isolated Node.js 22 LTS and CloudCLI runtime on native WSL ext4 with live progress bars (port `3001`), and lets you optionally install **Claude Code**, **Cursor CLI**, or **OpenCode**.
    - **Customize or use an existing setup**: Lets you set a custom local port, choose a WSL distribution when multiple developer distros are installed (container distros from Docker, Rancher, or Podman are filtered out automatically), and detect Node.js 22+ across `PATH` and common version managers (`nvm`, `fnm`, `volta`, `asdf`, `mise`, `nodenv`, `pnpm`, `proto`, `n`, Linuxbrew, Nix, plus a login shell fallback). Uncheck the auto-start option if you run the server yourself. Settings are saved after a successful connection.
@@ -112,7 +112,7 @@ From the project root in WSL, run Bash with a .NET SDK and NSIS on `PATH`. The s
 )
 ```
 
-The installer is written to `dist/CloudCLI-Setup-2.2.1.exe`.
+The installer is written to `dist/CloudCLI-Setup-2.3.0.exe`.
 
 ## License
 
